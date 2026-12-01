@@ -123,7 +123,7 @@ export function App() {
 		}
 	}, []);
 
-	const { audioRef, status: audioStatus, toggle: toggleAudio, stop: stopAudio } = useVerseAudio(notify);
+	const { audioRef, status: audioStatus, play: playAudio, toggle: toggleAudio, stop: stopAudio } = useVerseAudio(notify);
 	const spokenWord = useSpokenWord(audioRef, audioStatus);
 
 	// Every committed state change is written back to browser storage.
@@ -207,6 +207,7 @@ export function App() {
 		dispatch({ type: "reading-data/update", update: readingData => recordRukuCompletion(readingData, ruku, new Date()) });
 		const next = rukus[ruku.id];
 		if (next) goTo(next.start, false, "top");
+		return next?.start ?? null;
 	}, [goTo]);
 
 	const moveAyah = useCallback((direction: number) => {
@@ -215,14 +216,18 @@ export function App() {
 		const currentRuku = findRuku(current.state.position, rukus);
 		if (direction === 1 && currentRuku && isRukuEnd(current.state.position, currentRuku)) {
 			dispatch({ type: "reading-data/update", update: readingData => recordVerseVisit(readingData, current.state.position, new Date()) });
-			completeRuku(currentRuku);
+			const next = completeRuku(currentRuku);
+			// Moving on is a direct user action, so the browser lets the
+			// translation reading start straight away.
+			if (next) playAudio(next, "translation");
 			return;
 		}
 		const target = adjacentPosition(current.state.position, direction, chapters);
 		if (target) {
 			goTo(target, true, target.chapter !== current.state.position.chapter ? "top" : "nearest");
+			playAudio(target, "translation");
 		}
-	}, [completeRuku, goTo]);
+	}, [completeRuku, goTo, playAudio]);
 
 	// Verse links, such as #2:255, open their ayah wherever they appear.
 	useEffect(() => {

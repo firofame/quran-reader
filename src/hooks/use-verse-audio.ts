@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TRANSLATION_PLAYBACK_RATE, recitationUrl, translationErrorMessage, translationSpeechUrl } from "../lib/audio";
 import type { Position } from "../lib/reader";
 
@@ -24,8 +24,12 @@ type RecitationLabel = "play" | "pause" | "loading";
  * never talk over each other. Playback starts only after the direct user
  * action that called `play` or `toggle`.
  */
-export function useVerseAudio(onError: (message: string) => void) {
+export function useVerseAudio(onError: (message: string) => void, onFinished?: (position: Position, source: VerseAudioSource, ended: boolean) => void) {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
+	const onFinishedRef = useRef(onFinished);
+	useEffect(() => {
+		onFinishedRef.current = onFinished;
+	});
 	const requestRef = useRef(0);
 	const statusRef = useRef<VerseAudioStatus | null>(null);
 	const [status, setStatus] = useState<VerseAudioStatus | null>(null);
@@ -35,9 +39,12 @@ export function useVerseAudio(onError: (message: string) => void) {
 		setStatus(next);
 	}, []);
 
-	const finish = useCallback((request: number) => {
+	/** Ends a reading by itself: it played to the end, or it failed. Stopping is not reported. */
+	const finish = useCallback((request: number, ended: boolean) => {
 		if (request !== requestRef.current) return;
+		const finished = statusRef.current;
 		applyStatus(null);
+		if (finished) onFinishedRef.current?.(finished.position, finished.source, ended);
 	}, [applyStatus]);
 
 	const stop = useCallback(() => {
@@ -63,8 +70,8 @@ export function useVerseAudio(onError: (message: string) => void) {
 		audio.playbackRate = rate;
 		audio.preservesPitch = true;
 		audio.currentTime = 0;
-		audio.onended = () => finish(request);
-		audio.onerror = () => finish(request);
+		audio.onended = () => finish(request, true);
+		audio.onerror = () => finish(request, false);
 		audio.play().then(() => {
 			if (request !== requestRef.current) return;
 			const active = statusRef.current;
@@ -74,7 +81,7 @@ export function useVerseAudio(onError: (message: string) => void) {
 		}).catch(error => {
 			if (request !== requestRef.current) return;
 			console.warn(`Unable to play the selected ${source}:`, error);
-			finish(request);
+			finish(request, false);
 			reportError(source, onError);
 		});
 	}, [applyStatus, finish, onError, stop]);
@@ -103,7 +110,7 @@ export function useVerseAudio(onError: (message: string) => void) {
 		}).catch(error => {
 			if (request !== requestRef.current) return;
 			console.warn(`Unable to resume the selected ${source}:`, error);
-			finish(request);
+			finish(request, false);
 			reportError(source, onError);
 		});
 	}, [applyStatus, finish, onError, play]);

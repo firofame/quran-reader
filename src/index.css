@@ -190,13 +190,16 @@ select option { background: var(--paper); color: var(--text); }
 
 /* The word being read aloud */
 .ayah-words { display: flex; flex-wrap: wrap; gap: 14px 6px; margin: 0 0 26px; padding: 0 0 24px; list-style: none; border-bottom: 1px solid var(--line); }
-.ayah-word { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 52px; padding: 6px 8px 8px; border-radius: var(--radius-sm); text-align: center; transition: background-color .12s ease-out; }
+.ayah-word { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 52px; padding: 6px 8px 8px; border-radius: var(--radius-sm); text-align: center; transition: background-color .12s ease-out; }
 .ayah-word-arabic { color: var(--ink); font-family: "Amiri Quran", "Amiri", "Scheherazade New", "Noto Naskh Arabic", "Geeza Pro", serif; font-size: calc(var(--reading-size) * 1.45); line-height: 1.9; }
-.ayah-word-transliteration { color: var(--muted); font-size: 12px; font-style: italic; line-height: 1.3; }
-.ayah-word-meaning { color: var(--text); font-size: 12.5px; line-height: 1.3; max-width: 120px; }
-.ayah-word.reciting { background: var(--green-soft); }
+.ayah-word-arabic.mushaf { font-size: calc(var(--reading-size) * 1.6); line-height: 1.8; }
+.ayah-word-meaning { color: var(--text); font-size: 13.5px; line-height: 1.3; max-width: 130px; transform-origin: top center; transition: transform .12s ease-out, color .12s ease-out; }
+.ayah-word.reciting { position: relative; z-index: 1; background: var(--green-soft); }
 .ayah-word.reciting .ayah-word-arabic { color: var(--green); }
+/* The meaning of the word being recited grows, to be read along with it, without moving the other words. */
+.ayah-word.reciting .ayah-word-meaning { transform: scale(1.4); color: var(--ink); font-weight: 500; background: var(--green-soft); border-radius: 4px; padding: 0 4px; box-shadow: 0 2px 8px rgba(38,58,40,.08); }
 .tafsir { margin-block-start: 28px; border-top: 1px solid var(--line); padding-top: 14px; }
+.ayah-words + .tafsir { margin-block-start: 0; border-top: 0; padding-top: 0; }
 .tafsir summary { cursor: pointer; color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; width: fit-content; }
 .tafsir summary:hover { color: var(--green); }
 .tafsir-body { margin-top: 14px; color: var(--text); font-family: var(--reading-serif); font-size: calc(var(--reading-size) * .8); line-height: 1.7; }
@@ -204,7 +207,7 @@ select option { background: var(--paper); color: var(--text); }
 .tafsir-body p { margin: 0 0 14px; overflow-wrap: anywhere; }
 .tafsir-body .tafsir-note { color: var(--muted); font-style: italic; }
 .text-button { padding: 0; color: var(--green); font: inherit; text-decoration: underline; }
-@media (prefers-reduced-motion: reduce) { .ayah-word { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ayah-word, .ayah-word-meaning { transition: none; } }
 .word { border-radius: 3px; transition: background-color .12s ease-out, box-shadow .12s ease-out; }
 .word.speaking { background: var(--green-soft); box-shadow: 0 0 0 2px var(--green-soft); color: var(--green); }
 @media (prefers-reduced-motion: reduce) { .word { transition: none; } }

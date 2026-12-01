@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
 	ayahWordsUrl,
 	createWordRepository,
+	mushafPages,
 	parseAyahWords,
 	parseSegments,
 	recitationFileUrl,
@@ -11,6 +12,7 @@ import {
 } from "../../src/lib/word-by-word";
 import { coveredAyahs, extractTafsirBlocks, parseTafsir, stripMarkup } from "../../src/lib/tafsir";
 import { recitationUrl } from "../../src/lib/audio";
+import { mushafFontUrls } from "../../src/lib/mushaf-font";
 
 // A real Quran.com response for 1:2, saved as it was sent.
 const fixture = fileURLToPath(new URL("./fixtures/words-1-2.json", import.meta.url));
@@ -20,7 +22,10 @@ describe("word by word", () => {
 	it("reads an ayah's words and leaves out the ayah-number glyph", async () => {
 		const words = parseAyahWords(await readFixture(), { chapter: 1, verse: 2 });
 		expect(words.words.map(word => word.position)).toEqual([1, 2, 3, 4]);
-		expect(words.words[0]).toEqual({ position: 1, arabic: "ٱلْحَمْدُ", transliteration: "al-ḥamdu", meaning: "All praises and thanks" });
+		expect(words.words[0]).toMatchObject({ position: 1, arabic: "ٱلْحَمْدُ", page: 1, meaning: "All praises and thanks" });
+		expect(words.words[0].glyph).toBe("\uFC46");
+		expect(words.words[0]).not.toHaveProperty("transliteration");
+		expect(mushafPages(words)).toEqual([1]);
 		expect(words.timings).toEqual([
 			{ position: 1, start: 0.08, end: 0.96 },
 			{ position: 2, start: 0.97, end: 1.8 },
@@ -55,6 +60,18 @@ describe("word by word", () => {
 		expect(recitationUrl({ chapter: 114, verse: 6 })).toBe("https://verses.quran.com/Alafasy/mp3/114006.mp3");
 		expect(ayahWordsUrl({ chapter: 1, verse: 2 })).toContain("/verses/by_key/1:2?");
 		expect(ayahWordsUrl({ chapter: 1, verse: 2 })).toContain("audio=7");
+	});
+
+	it("asks for the Mushaf glyphs and loads each page's font from Quran.com", () => {
+		expect(ayahWordsUrl({ chapter: 1, verse: 2 })).toContain("word_fields=text_uthmani%2Ccode_v2%2Cv2_page");
+		expect(mushafFontUrls(42)[0]).toBe("https://quran.com/fonts/quran/hafs/v2/woff2/p42.woff2");
+	});
+
+	it("leaves out a page number outside the Mushaf", () => {
+		const body = { verse: { verse_key: "1:1", words: [{ char_type_name: "word", position: 1, text_uthmani: "x", code_v2: "\uFB51", v2_page: 999 }] } };
+		const words = parseAyahWords(body, { chapter: 1, verse: 1 });
+		expect(words.words[0].page).toBeNull();
+		expect(mushafPages(words)).toEqual([]);
 	});
 
 	it("asks once per ayah and tries again after a failure", async () => {

@@ -13,9 +13,14 @@ translation.
   progress, settings, and recent activity stay in this browser by default.
 - Daily progress review, the five daily prayers with adjustable times, and
   optional browser reminders.
-- Each ayah's Arabic words are shown right to left, each with its
-  transliteration and English meaning beneath. During the Arabic recitation,
-  the word being recited is highlighted.
+- Each ayah's Arabic words are shown right to left in the King Fahad Complex
+  V2 Mushaf font (Quran.com's default Uthmani style), each with its English
+  meaning beneath. During the Arabic recitation, the word being recited is
+  highlighted and its meaning is enlarged so it can be read along.
+- **Back** / **Continue** read the new ayah's translation aloud first, with
+  the Arabic words hidden. When the reading ends, the translation gives way to
+  the Arabic words and the Arabic recitation plays, so the Arabic is heard
+  with its meaning already in mind. If the reading fails, both are shown.
 - A **Tafsir** drawer under each ayah opens Ibn Kathir (Abridged) in English.
 - One-ayah Arabic recitation is available from the play icon beside each ayah.
   Playback starts only after a direct click.
@@ -107,12 +112,13 @@ visible.
   Quran.com's CDN (`verses.quran.com`). These are the files Quran.com's word
   timings were measured on, so the word highlight follows the recitation.
   Playback ends after that ayah's recitation.
-- Arabic words (Uthmani script), word-by-word transliteration and English
-  meanings, and the word timings: [Quran.com](https://quran.com) API v4
-  (`api.quran.com/api/v4`).
+- Arabic words, word-by-word English meanings, and the word timings:
+  [Quran.com](https://quran.com) API v4 (`api.quran.com/api/v4`). The words
+  are drawn with the King Fahad Complex V2 page fonts, loaded per Mushaf page
+  from Quran.com; Uthmani Unicode text in Amiri Quran (Google Fonts) stands in
+  until a page's font has loaded.
 - Tafsir: Ibn Kathir (Abridged), English, from the same API. Its HTML is
   reduced to plain headings and paragraphs before it is shown.
-- Arabic is set in Amiri Quran from Google Fonts.
 
 The app does not generate religious content.
 

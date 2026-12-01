@@ -10,6 +10,7 @@ import { chapters, rukus } from "../lib/quran";
 import { QuranData } from "../lib/quran-data";
 import type { VerseAudioSource, VerseAudioStatus } from "../hooks/use-verse-audio";
 import type { PrayerCountdown } from "./DailyPanel";
+import type { AyahWords } from "../lib/word-by-word";
 
 interface ReaderProps {
 	position: Position;
@@ -26,9 +27,11 @@ interface ReaderProps {
 	audioStatus: VerseAudioStatus | null;
 	onToggleAudio: (verse: Verse, source: VerseAudioSource) => void;
 	spokenWord: number | null;
+	words: AyahWords | null;
+	recitedWord: number | null;
 }
 
-export function Reader({ position, verses, loading, loadError, today, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord }: ReaderProps) {
+export function Reader({ position, verses, loading, loadError, today, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord }: ReaderProps) {
 	const chapter = chapters[position.chapter - 1];
 	const ayah = verses ? findAyah(verses, position.verse) : null;
 	const currentRuku = findRuku(position, rukus);
@@ -81,7 +84,9 @@ export function Reader({ position, verses, loading, loadError, today, countdown,
 				)}
 				{!loading && !loadError && (ayah
 					? <VerseCard verse={ayah} totalVerses={chapter.verses} audioStatus={audioStatus} onToggleAudio={onToggleAudio}
-						spokenWord={audioStatus?.source === "translation" && audioStatus.position.chapter === ayah.chapter && audioStatus.position.verse === ayah.verse ? spokenWord : null} />
+						spokenWord={audioStatus?.source === "translation" && audioStatus.position.chapter === ayah.chapter && audioStatus.position.verse === ayah.verse ? spokenWord : null}
+						words={words && words.chapter === ayah.chapter && words.verse === ayah.verse ? words : null}
+						recitedWord={recitedWord} />
 					: <div className="empty-state"><h3>No verses found</h3><p>This part of the chapter could not be loaded.</p></div>)}
 			</div>
 			<div className="reader-font-control">

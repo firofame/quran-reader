@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import { TRANSLATION_PLAYBACK_RATE, recitationUrl, translationErrorMessage, translationSpeechUrl } from "../lib/audio";
-import { chapters } from "../lib/quran";
 import type { Position } from "../lib/reader";
 
 export type VerseAudioState = "loading" | "playing" | "paused";
@@ -20,7 +19,7 @@ function sameAudio(status: VerseAudioStatus | null, position: Position, source: 
 type RecitationLabel = "play" | "pause" | "loading";
 
 /**
- * Plays one ayah: the recitation from the Al Quran Cloud CDN, or the English
+ * Plays one ayah: the recitation from the Quran.com CDN, or the English
  * translation read aloud by the Worker. Both share one audio element, so they
  * never talk over each other. Playback starts only after the direct user
  * action that called `play` or `toggle`.
@@ -57,7 +56,7 @@ export function useVerseAudio(onError: (message: string) => void) {
 		stop();
 		const request = ++requestRef.current;
 		applyStatus({ position, source, state: "loading" });
-		audio.src = source === "translation" ? translationSpeechUrl(position) : recitationUrl(position, chapters);
+		audio.src = source === "translation" ? translationSpeechUrl(position) : recitationUrl(position);
 		// The translation is played slower, so each phrase has time to settle.
 		const rate = source === "translation" ? TRANSLATION_PLAYBACK_RATE : 1;
 		audio.defaultPlaybackRate = rate;

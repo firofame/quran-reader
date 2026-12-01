@@ -8,6 +8,9 @@ import { Icon } from "./components/Icon";
 import { useNow } from "./hooks/use-now";
 import { useVerseAudio } from "./hooks/use-verse-audio";
 import { useSpokenWord } from "./hooks/use-spoken-word";
+import { useRecitedWord } from "./hooks/use-recited-word";
+import { createWordRepository } from "./lib/word-by-word";
+import type { AyahWords } from "./lib/word-by-word";
 import {
 	DEFAULT_PRAYER_TIMES,
 	findRuku,
@@ -37,6 +40,7 @@ type ScrollMode = "top" | "nearest" | "none";
 
 const preferences = createPreferencesStore(globalThis.localStorage, chapters);
 const translationRepository = createTranslationRepository();
+const wordRepository = createWordRepository();
 
 interface Initialization {
 	state: ReaderState;
@@ -125,6 +129,27 @@ export function App() {
 
 	const { audioRef, status: audioStatus, play: playAudio, toggle: toggleAudio, stop: stopAudio } = useVerseAudio(notify);
 	const spokenWord = useSpokenWord(audioRef, audioStatus);
+	const [ayahWords, setAyahWords] = useState<AyahWords | null>(null);
+	const recitedWord = useRecitedWord(audioRef, audioStatus, ayahWords);
+
+	// The current ayah's Arabic words come from Quran.com; the next ayah is
+	// fetched ahead so moving on shows its words at once.
+	const { chapter: wordsChapter, verse: wordsVerse } = state.position;
+	useEffect(() => {
+		let cancelled = false;
+		const position = { chapter: wordsChapter, verse: wordsVerse };
+		wordRepository.load(position).then(
+			words => {
+				if (!cancelled) setAyahWords(words);
+				const next = adjacentPosition(position, 1, chapters);
+				if (next) wordRepository.load(next).catch(() => {});
+			},
+			error => console.warn("Unable to load the ayah's words:", error),
+		);
+		return () => {
+			cancelled = true;
+		};
+	}, [wordsChapter, wordsVerse]);
 
 	// Every committed state change is written back to browser storage.
 	useEffect(() => {
@@ -519,6 +544,8 @@ export function App() {
 							onRetry={() => setLoadAttempt(attempt => attempt + 1)}
 							audioStatus={audioStatus}
 							spokenWord={spokenWord}
+							words={ayahWords}
+							recitedWord={recitedWord}
 							onToggleAudio={(verse, source) => toggleAudio({ chapter: verse.chapter, verse: verse.verse }, source)}
 						/>
 					</div>

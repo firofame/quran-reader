@@ -13,6 +13,10 @@ translation.
   progress, settings, and recent activity stay in this browser by default.
 - Daily progress review, the five daily prayers with adjustable times, and
   optional browser reminders.
+- Each ayah's Arabic words are shown right to left, each with its
+  transliteration and English meaning beneath. During the Arabic recitation,
+  the word being recited is highlighted.
+- A **Tafsir** drawer under each ayah opens Ibn Kathir (Abridged) in English.
 - One-ayah Arabic recitation is available from the play icon beside each ayah.
   Playback starts only after a direct click.
 - Installable PWA with an offline cache for the reader and the translation.
@@ -84,7 +88,9 @@ without a Cloudflare account.
   previous one, and `Escape` for the small reading menu.
 
 Translations are loaded from the supplied local file and retained in memory
-while the page is open. The app makes no cloud requests for your reading data.
+while the page is open. The Arabic words, their meanings and the tafsir are
+fetched from Quran.com's public API for the ayah being read (the next ayah's
+words are fetched ahead). Your reading data is never sent anywhere.
 Translation wording is unchanged; paragraph breaks are added only for display.
 Optional sentence-by-sentence reading is not implemented: complete ayahs remain
 visible.
@@ -97,17 +103,22 @@ visible.
   convention referenced in the improvement brief.
 - Translation: English Hilali & Khan. The file and its attribution are
   supplied by the project and are not modified.
-- Recitation: Mishary Rashid Alafasy at 128 kbps, streamed from Al Quran Cloud.
-  Its [terms](https://alquran.cloud/terms-and-conditions) permit streaming for
-  personal and educational use. Playback ends after that ayah's recitation.
+- Recitation: Mishary Rashid Alafasy, one file per ayah, streamed from
+  Quran.com's CDN (`verses.quran.com`). These are the files Quran.com's word
+  timings were measured on, so the word highlight follows the recitation.
+  Playback ends after that ayah's recitation.
+- Arabic words (Uthmani script), word-by-word transliteration and English
+  meanings, and the word timings: [Quran.com](https://quran.com) API v4
+  (`api.quran.com/api/v4`).
+- Tafsir: Ibn Kathir (Abridged), English, from the same API. Its HTML is
+  reduced to plain headings and paragraphs before it is shown.
+- Arabic is set in Amiri Quran from Google Fonts.
 
-The app does not bundle word-by-word meanings because no suitable, clearly
-attributable source under terms that fit this offline-first reader has been
-selected. The app does not generate religious content.
+The app does not generate religious content.
 
 The first service-worker visit needs a connection to cache the static app and
-text. Once installed and cached, reading works offline. Recitation streaming
-requires a connection.
+text. Once installed and cached, the translation can be read offline; the
+Arabic words, tafsir and recitation need a connection.
 
 ## Architecture
 
@@ -122,7 +133,9 @@ data, parsing, and navigation logic; `reader-state.js` owns validated
 state transitions; `preferences-store.js` isolates browser persistence; and
 `translation-repository.js` loads, validates, and caches translation data.
 `reading-data.js` validates the versioned local reading history and computes
-progress, pace, and section membership. `app.js` connects those modules to the
+progress, pace, and section membership. `word-by-word.ts` loads and validates
+each ayah's words and recitation timings from Quran.com, and `tafsir.ts` turns
+the tafsir's HTML into plain blocks. `app.js` connects those modules to the
 browser UI and interaction behavior.
 Paragraph grouping uses the browser's standard `Intl.Segmenter` API.
 

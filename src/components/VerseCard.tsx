@@ -1,4 +1,7 @@
 import { Icon } from "./Icon";
+import { AyahWordGrid } from "./AyahWordGrid";
+import { TafsirPanel } from "./TafsirPanel";
+import type { AyahWords } from "../lib/word-by-word";
 import { useMemo } from "react";
 import { splitTranslationGlosses, splitTranslationParagraphs } from "../lib/reader";
 import { wordIndexes, wordPieces } from "../lib/words";
@@ -15,9 +18,13 @@ interface VerseCardProps {
 	onToggleAudio: (verse: Verse, source: VerseAudioSource) => void;
 	/** The word of this ayah being read aloud, or null. */
 	spokenWord: number | null;
+	/** The ayah's Arabic words, or null while they load or if they couldn't be loaded. */
+	words: AyahWords | null;
+	/** The position of the Arabic word being recited, or null. */
+	recitedWord: number | null;
 }
 
-export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spokenWord }: VerseCardProps) {
+export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spokenWord, words, recitedWord }: VerseCardProps) {
 	const language = TRANSLATIONS["en.hilali"].language;
 	const recitation = verseAudioLabel(audioStatus, verse, "recitation");
 	const reading = verseAudioLabel(audioStatus, verse, "translation");
@@ -72,6 +79,7 @@ export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spok
 				</div>
 			</div>
 			<div className="verse-body">
+				{words && <AyahWordGrid words={words} recitedWord={recitedWord} />}
 				{paragraphs.map((segments, paragraphIndex) => (
 					<p key={paragraphIndex} lang={language} dir="auto">
 						{segments.map((segment, segmentIndex) => (
@@ -81,6 +89,7 @@ export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spok
 						))}
 					</p>
 				))}
+				<TafsirPanel position={verse} />
 			</div>
 		</article>
 	);

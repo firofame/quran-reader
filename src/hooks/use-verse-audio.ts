@@ -23,7 +23,7 @@ type RecitationLabel = "play" | "pause" | "loading";
  * Plays one ayah: the recitation from the Al Quran Cloud CDN, or the English
  * translation read aloud by the Worker. Both share one audio element, so they
  * never talk over each other. Playback starts only after the direct user
- * action that called `toggle`.
+ * action that called `play` or `toggle`.
  */
 export function useVerseAudio(onError: (message: string) => void) {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -109,7 +109,7 @@ export function useVerseAudio(onError: (message: string) => void) {
 		});
 	}, [applyStatus, finish, onError, play]);
 
-	return { audioRef, status, toggle, stop };
+	return { audioRef, status, play, toggle, stop };
 }
 
 function reportError(source: VerseAudioSource, onError: (message: string) => void): void {

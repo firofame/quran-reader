@@ -1,6 +1,7 @@
 import { ChapterHeading } from "./ChapterHeading";
 import { DailyPanel } from "./DailyPanel";
 import { VerseCard } from "./VerseCard";
+import type { ReadingStage } from "./VerseCard";
 import { Icon } from "./Icon";
 import { findRuku, isRukuEnd } from "../lib/reading-data";
 import type { TodayStats } from "../lib/reading-data";
@@ -29,9 +30,11 @@ interface ReaderProps {
 	spokenWord: number | null;
 	words: AyahWords | null;
 	recitedWord: number | null;
+	/** Which part of the current ayah is shown while it is read; null shows both. */
+	stage: ReadingStage | null;
 }
 
-export function Reader({ position, verses, loading, loadError, today, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord }: ReaderProps) {
+export function Reader({ position, verses, loading, loadError, today, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage }: ReaderProps) {
 	const chapter = chapters[position.chapter - 1];
 	const ayah = verses ? findAyah(verses, position.verse) : null;
 	const currentRuku = findRuku(position, rukus);
@@ -86,7 +89,8 @@ export function Reader({ position, verses, loading, loadError, today, countdown,
 					? <VerseCard verse={ayah} totalVerses={chapter.verses} audioStatus={audioStatus} onToggleAudio={onToggleAudio}
 						spokenWord={audioStatus?.source === "translation" && audioStatus.position.chapter === ayah.chapter && audioStatus.position.verse === ayah.verse ? spokenWord : null}
 						words={words && words.chapter === ayah.chapter && words.verse === ayah.verse ? words : null}
-						recitedWord={recitedWord} />
+						recitedWord={recitedWord}
+						stage={stage} />
 					: <div className="empty-state"><h3>No verses found</h3><p>This part of the chapter could not be loaded.</p></div>)}
 			</div>
 			<div className="reader-font-control">

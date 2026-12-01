@@ -10,12 +10,16 @@ export const QURAN_API_BASE = "https://api.quran.com/api/v4";
  */
 export const WORD_TIMING_RECITATION_ID = 7;
 
-/** One Arabic word of an ayah, with its transliteration and English meaning. */
+/** One Arabic word of an ayah, with its English meaning. */
 export interface QuranWord {
 	/** The word's 1-based position in the ayah, as the recitation timings count it. */
 	position: number;
+	/** The word in Uthmani Unicode, read by screen readers and shown until the Mushaf font loads. */
 	arabic: string;
-	transliteration: string;
+	/** The word's glyph in its King Fahad Complex V2 page font, as Quran.com sets it. */
+	glyph: string;
+	/** The Mushaf page whose font draws `glyph`, or null when the API gave none. */
+	page: number | null;
 	meaning: string;
 }
 
@@ -38,7 +42,7 @@ export interface AyahWords {
 export function ayahWordsUrl(position: Position): string {
 	const params = new URLSearchParams({
 		words: "true",
-		word_fields: "text_uthmani",
+		word_fields: "text_uthmani,code_v2,v2_page",
 		word_translation_language: "en",
 		audio: String(WORD_TIMING_RECITATION_ID),
 	});
@@ -86,19 +90,29 @@ export function parseAyahWords(body: unknown, position: Position): AyahWords {
 	const parsed: QuranWord[] = [];
 	for (const word of words) {
 		if (!word || typeof word !== "object") continue;
-		const { char_type_name: type, position: wordPosition, text_uthmani: arabic, translation, transliteration } = word as Record<string, unknown>;
+		const { char_type_name: type, position: wordPosition, text_uthmani: arabic, code_v2: glyph, v2_page: page, translation } = word as Record<string, unknown>;
 		// The API ends each ayah with its number as an "end" glyph; the reader shows its own.
 		if (type !== "word" || typeof wordPosition !== "number") continue;
 		parsed.push({
 			position: wordPosition,
 			arabic: text(arabic),
-			transliteration: nested(transliteration),
+			glyph: text(glyph),
+			page: typeof page === "number" && Number.isInteger(page) && page >= 1 && page <= 604 ? page : null,
 			meaning: nested(translation),
 		});
 	}
 	if (parsed.length === 0) throw new Error("The word-by-word response has no words.");
 	const segments = audio && typeof audio === "object" ? (audio as { segments?: unknown }).segments : null;
 	return { chapter: position.chapter, verse: position.verse, words: parsed, timings: parseSegments(segments) };
+}
+
+/** The Mushaf pages whose fonts an ayah's words need. */
+export function mushafPages(words: AyahWords): number[] {
+	const pages = new Set<number>();
+	for (const word of words.words) {
+		if (word.page !== null && word.glyph) pages.add(word.page);
+	}
+	return [...pages].sort((a, b) => a - b);
 }
 
 /**

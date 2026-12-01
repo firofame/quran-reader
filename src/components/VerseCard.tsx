@@ -11,6 +11,12 @@ import { verseAudioLabel } from "../hooks/use-verse-audio";
 import type { VerseAudioSource, VerseAudioStatus } from "../hooks/use-verse-audio";
 import type { Verse } from "../lib/reader";
 
+/**
+ * While an ayah is read: "translation" shows only the translation as it is
+ * read aloud, then "arabic" shows only the Arabic words as they are recited.
+ */
+export type ReadingStage = "translation" | "arabic";
+
 interface VerseCardProps {
 	verse: Verse;
 	totalVerses: number;
@@ -22,9 +28,11 @@ interface VerseCardProps {
 	words: AyahWords | null;
 	/** The position of the Arabic word being recited, or null. */
 	recitedWord: number | null;
+	/** Which part is shown while the ayah is read; null shows both. */
+	stage: ReadingStage | null;
 }
 
-export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spokenWord, words, recitedWord }: VerseCardProps) {
+export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage }: VerseCardProps) {
 	const language = TRANSLATIONS["en.hilali"].language;
 	const recitation = verseAudioLabel(audioStatus, verse, "recitation");
 	const reading = verseAudioLabel(audioStatus, verse, "translation");
@@ -79,8 +87,8 @@ export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spok
 				</div>
 			</div>
 			<div className="verse-body">
-				{words && <AyahWordGrid words={words} recitedWord={recitedWord} />}
-				{paragraphs.map((segments, paragraphIndex) => (
+				{words && stage !== "translation" && <AyahWordGrid words={words} recitedWord={recitedWord} />}
+				{stage !== "arabic" && paragraphs.map((segments, paragraphIndex) => (
 					<p key={paragraphIndex} lang={language} dir="auto">
 						{segments.map((segment, segmentIndex) => (
 							segment.gloss

@@ -9,7 +9,10 @@ import { useNow } from "./hooks/use-now";
 import { useVerseAudio } from "./hooks/use-verse-audio";
 import { useSpokenWord } from "./hooks/use-spoken-word";
 import { useRecitedWord } from "./hooks/use-recited-word";
-import { createWordRepository } from "./lib/word-by-word";
+import { createWordRepository, mushafPages } from "./lib/word-by-word";
+import { loadMushafFonts } from "./lib/mushaf-font";
+import type { ReadingStage } from "./components/VerseCard";
+import type { VerseAudioSource } from "./hooks/use-verse-audio";
 import type { AyahWords } from "./lib/word-by-word";
 import {
 	DEFAULT_PRAYER_TIMES,
@@ -127,7 +130,29 @@ export function App() {
 		}
 	}, []);
 
-	const { audioRef, status: audioStatus, play: playAudio, toggle: toggleAudio, stop: stopAudio } = useVerseAudio(notify);
+	// Moving to an ayah reads its translation first, with the Arabic words
+	// hidden. Once the reading ends, the translation gives way to the Arabic
+	// words and the recitation follows, so the Arabic is heard with its
+	// meaning already in mind.
+	const [stage, setStage] = useState<{ position: Position; stage: ReadingStage } | null>(null);
+	const playAudioRef = useRef<((position: Position, source: VerseAudioSource) => void) | null>(null);
+	const onAudioFinished = useCallback((position: Position, source: VerseAudioSource, ended: boolean) => {
+		if (source !== "translation") return;
+		const current = latestRef.current.state.position;
+		if (current.chapter !== position.chapter || current.verse !== position.verse) return;
+		if (!ended) {
+			// The reading failed, so show everything rather than hide the Arabic.
+			setStage(null);
+			return;
+		}
+		setStage({ position, stage: "arabic" });
+		playAudioRef.current?.(position, "recitation");
+	}, []);
+
+	const { audioRef, status: audioStatus, play: playAudio, toggle: toggleAudio, stop: stopAudio } = useVerseAudio(notify, onAudioFinished);
+	useEffect(() => {
+		playAudioRef.current = playAudio;
+	}, [playAudio]);
 	const spokenWord = useSpokenWord(audioRef, audioStatus);
 	const [ayahWords, setAyahWords] = useState<AyahWords | null>(null);
 	const recitedWord = useRecitedWord(audioRef, audioStatus, ayahWords);
@@ -141,8 +166,10 @@ export function App() {
 		wordRepository.load(position).then(
 			words => {
 				if (!cancelled) setAyahWords(words);
+				// The Mushaf fonts load while the translation is read.
+				void loadMushafFonts(mushafPages(words));
 				const next = adjacentPosition(position, 1, chapters);
-				if (next) wordRepository.load(next).catch(() => {});
+				if (next) wordRepository.load(next).then(nextWords => loadMushafFonts(mushafPages(nextWords))).catch(() => {});
 			},
 			error => console.warn("Unable to load the ayah's words:", error),
 		);
@@ -244,12 +271,16 @@ export function App() {
 			const next = completeRuku(currentRuku);
 			// Moving on is a direct user action, so the browser lets the
 			// translation reading start straight away.
-			if (next) playAudio(next, "translation");
+			if (next) {
+				setStage({ position: next, stage: "translation" });
+				playAudio(next, "translation");
+			}
 			return;
 		}
 		const target = adjacentPosition(current.state.position, direction, chapters);
 		if (target) {
 			goTo(target, true, target.chapter !== current.state.position.chapter ? "top" : "nearest");
+			setStage({ position: target, stage: "translation" });
 			playAudio(target, "translation");
 		}
 	}, [completeRuku, goTo, playAudio]);
@@ -546,7 +577,12 @@ export function App() {
 							spokenWord={spokenWord}
 							words={ayahWords}
 							recitedWord={recitedWord}
-							onToggleAudio={(verse, source) => toggleAudio({ chapter: verse.chapter, verse: verse.verse }, source)}
+							stage={stage && stage.position.chapter === state.position.chapter && stage.position.verse === state.position.verse ? stage.stage : null}
+							onToggleAudio={(verse, source) => {
+								const position = { chapter: verse.chapter, verse: verse.verse };
+								setStage({ position, stage: source === "translation" ? "translation" : "arabic" });
+								toggleAudio(position, source);
+							}}
 						/>
 					</div>
 					<div hidden={activePage !== "settings"}>

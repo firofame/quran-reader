@@ -1,12 +1,10 @@
-import { normalizeReadingData, READER_SCHEMA_VERSION } from "./reading-data";
+import { normalizeReadingData } from "./reading-data";
 import type { ReadingData } from "./reading-data";
 import type { Marker, QuranMetadata, SuraRow } from "./quran-data";
 
-export const TRANSLATIONS = {
-	"en.hilali": { name: "Hilali & Khan", language: "en-US", file: "en.hilali.txt" },
-} as const;
-
-export type TranslationId = keyof typeof TRANSLATIONS;
+/** The one translation: Hilali & Khan, in English. */
+export const TRANSLATION_FILE = "en.hilali.txt";
+export const TRANSLATION_LANGUAGE = "en-US";
 
 export interface Position {
 	chapter: number;
@@ -45,8 +43,6 @@ export interface GlossSegment {
 export type Theme = "light" | "dark";
 
 export interface ReaderState {
-	schemaVersion: number;
-	translation: TranslationId;
 	position: Position;
 	fontSize: number;
 	theme: Theme;
@@ -55,7 +51,6 @@ export interface ReaderState {
 
 export type ReaderAction =
 	| { type: "position/set"; position: Position }
-	| { type: "translation/set"; translation: TranslationId }
 	| { type: "font-size/adjust"; delta: number }
 	| { type: "theme/toggle" }
 	| { type: "reading-data/update"; update: (readingData: ReadingData) => ReadingData };
@@ -93,25 +88,6 @@ export function getVerseMetadata(position: Position, data: QuranMetadata): Verse
 		hizb: hizbQuarter === null ? null : Math.floor((hizbQuarter - 1) / 4) + 1,
 		juz: markerNumberAt(data.Juz, position),
 		sajda,
-	};
-}
-
-export function getRukuProgress(position: Position, data: QuranMetadata, chapters: readonly Chapter[]): { value: number; max: number } {
-	if (!validPosition(position, chapters)) {
-		throw new Error("Cannot calculate ruku progress for an invalid ayah.");
-	}
-	const ruku = markerNumberAt(data.Ruku, position);
-	if (ruku === null) throw new Error("Ruku metadata is missing for this ayah.");
-	const [startChapter, startVerse] = data.Ruku[ruku];
-	const start = chapters[startChapter - 1].start + startVerse - 1;
-	const next = data.Ruku[ruku + 1];
-	const lastChapter = chapters.at(-1)!;
-	const end = next
-		? chapters[next[0] - 1].start + next[1] - 1
-		: lastChapter.start + lastChapter.verses;
-	return {
-		value: chapters[position.chapter - 1].start + position.verse - start,
-		max: end - start,
 	};
 }
 
@@ -227,14 +203,17 @@ function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export const MIN_FONT_SIZE = 17;
+export const MAX_FONT_SIZE = 29;
+const clampFontSize = (size: number) => Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));
+
+/** Reads the saved state, falling back to the default of every field that is missing or invalid. */
 export function decodeState(raw: string | null, chapters: readonly Chapter[]): ReaderState {
 	const defaults: ReaderState = {
-		schemaVersion: READER_SCHEMA_VERSION,
-		translation: "en.hilali",
 		position: { chapter: 1, verse: 1 },
 		fontSize: 21,
 		theme: "light",
-		readingData: normalizeReadingData(null, chapters),
+		readingData: normalizeReadingData(null),
 	};
 	if (raw === null) return defaults;
 	const value: unknown = JSON.parse(raw);
@@ -243,15 +222,37 @@ export function decodeState(raw: string | null, chapters: readonly Chapter[]): R
 		? { chapter: value.position.chapter as number, verse: value.position.verse as number }
 		: null;
 	return {
-		schemaVersion: READER_SCHEMA_VERSION,
-		translation: Object.hasOwn(TRANSLATIONS, value.translation as PropertyKey)
-			? value.translation as TranslationId
-			: defaults.translation,
 		position: validPosition(position, chapters) ? position : defaults.position,
 		fontSize: typeof value.fontSize === "number" && Number.isInteger(value.fontSize)
-			? Math.max(17, Math.min(29, value.fontSize))
+			? clampFontSize(value.fontSize)
 			: defaults.fontSize,
 		theme: value.theme === "dark" ? "dark" : "light",
-		readingData: normalizeReadingData(value.readingData, chapters),
+		readingData: normalizeReadingData(value.readingData),
 	};
+}
+
+/** Where the state is saved in the browser. */
+export const PREFERENCES_KEY = "quran-reader:v1";
+
+export function loadState(storage: Pick<Storage, "getItem">, chapters: readonly Chapter[]): ReaderState {
+	return decodeState(storage.getItem(PREFERENCES_KEY), chapters);
+}
+
+export function saveState(storage: Pick<Storage, "setItem">, state: ReaderState): void {
+	storage.setItem(PREFERENCES_KEY, JSON.stringify(state));
+}
+
+export function reduceReaderState(state: ReaderState, action: ReaderAction, chapters: readonly Chapter[]): ReaderState {
+	switch (action.type) {
+		case "position/set":
+			if (!validPosition(action.position, chapters)) throw new Error("Cannot set an invalid ayah.");
+			return { ...state, position: { chapter: action.position.chapter, verse: action.position.verse } };
+		case "font-size/adjust":
+			if (!Number.isInteger(action.delta)) throw new Error("The reading text size adjustment must be an integer.");
+			return { ...state, fontSize: clampFontSize(state.fontSize + action.delta) };
+		case "theme/toggle":
+			return { ...state, theme: state.theme === "dark" ? "light" : "dark" };
+		case "reading-data/update":
+			return { ...state, readingData: action.update(state.readingData) };
+	}
 }

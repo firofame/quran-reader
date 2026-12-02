@@ -1,4 +1,3 @@
-import { wordAt } from "./words";
 import type { Position } from "./reader";
 
 /** Quran.com's public content API. */
@@ -49,8 +48,11 @@ export function ayahWordsUrl(position: Position): string {
 	return `${QURAN_API_BASE}/verses/by_key/${position.chapter}:${position.verse}?${params}`;
 }
 
-/** The recitation file the word timings were measured on. */
-export function recitationFileUrl(position: Position): string {
+/**
+ * One ayah's recitation (Mishary Rashid Alafasy) from Quran.com's CDN, the
+ * same file the word timings were measured on.
+ */
+export function recitationUrl(position: Position): string {
 	const pad = (value: number) => String(value).padStart(3, "0");
 	return `https://verses.quran.com/Alafasy/mp3/${pad(position.chapter)}${pad(position.verse)}.mp3`;
 }
@@ -113,15 +115,6 @@ export function mushafPages(words: AyahWords): number[] {
 		if (word.page !== null && word.glyph) pages.add(word.page);
 	}
 	return [...pages].sort((a, b) => a - b);
-}
-
-/**
- * The word being recited at `seconds`: the last word that has started, so the
- * highlight holds through the pauses between words.
- */
-export function recitedWordAt(timings: readonly WordTiming[], seconds: number): number | null {
-	const index = wordAt(timings.map(timing => [timing.start, timing.end] as const), seconds);
-	return index === null ? null : timings[index].position;
 }
 
 export type WordsFetch = (url: string, init?: RequestInit) => Promise<Response>;

@@ -2,31 +2,30 @@ import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import {
-	TRANSLATIONS,
+	PREFERENCES_KEY,
+	TRANSLATION_LANGUAGE,
 	adjacentPosition,
 	createChapters,
 	decodeState,
 	findAyah,
-	getRukuProgress,
 	getVerseMetadata,
+	loadState,
 	matchesChapter,
 	parseHash,
 	parseTranslation,
+	reduceReaderState,
+	saveState,
 	splitTranslationGlosses,
 	splitTranslationParagraphs,
 	validPosition,
 } from "../../src/lib/reader";
-import type { TranslationId } from "../../src/lib/reader";
-import { reduceReaderState } from "../../src/lib/reader-state";
-import type { ReaderAction } from "../../src/lib/reader";
-import { createPreferencesStore, PREFERENCES_KEY } from "../../src/lib/preferences-store";
-import type { PreferencesStorage } from "../../src/lib/preferences-store";
-import { createTranslationRepository } from "../../src/lib/translation-repository";
-import type { TranslationFetch } from "../../src/lib/translation-repository";
-import { createDefaultReadingData, READER_SCHEMA_VERSION } from "../../src/lib/reading-data";
+import { createTranslationLoader } from "../../src/lib/translation-repository";
+import { createDefaultReadingData, findRuku, getRukuIndex, getRukuProgress } from "../../src/lib/reading-data";
 import { QuranData } from "../../src/lib/quran-data";
 
 const chapters = createChapters(QuranData.Sura);
+const rukus = getRukuIndex(QuranData, chapters);
+const progressAt = (position: { chapter: number; verse: number }) => getRukuProgress(position, findRuku(position, rukus)!, chapters);
 
 describe("chapter metadata", () => {
 	it("contains exactly 114 chapters and 6,236 verses", () => {
@@ -57,7 +56,6 @@ describe("chapter metadata", () => {
 
 describe("ruku progress", () => {
 	it("fills within each ruku and resets across ruku and chapter boundaries", () => {
-		const data = QuranData;
 		for (const [chapter, verse, value, max] of [
 			[1, 1, 1, 7], [1, 7, 7, 7],
 			[2, 1, 1, 7], [2, 7, 7, 7], [2, 8, 1, 13],
@@ -65,10 +63,8 @@ describe("ruku progress", () => {
 			[2, 284, 1, 3], [2, 286, 3, 3], [3, 1, 1, 9],
 			[73, 20, 1, 1], [114, 1, 1, 6], [114, 6, 6, 6],
 		]) {
-			expect(getRukuProgress({ chapter, verse }, data, chapters), `${chapter}:${verse}`).toEqual({ value, max });
+			expect(progressAt({ chapter, verse }), `${chapter}:${verse}`).toEqual({ value, max });
 		}
-		expect(() => getRukuProgress({ chapter: 1, verse: 8 }, data, chapters)).toThrow(/invalid ayah/);
-		expect(() => getRukuProgress({ chapter: 1, verse: 1 }, { Ruku: [[]] } as unknown as typeof QuranData, chapters)).toThrow(/metadata is missing/);
 	});
 
 	it("covers all 6,236 ayahs with the correct ruku length", () => {
@@ -85,7 +81,7 @@ describe("ruku progress", () => {
 				: lastChapter.start + lastChapter.verses;
 			const length = end - (chapters[chapter - 1].start + verse - 1);
 			for (let value = 1; value <= length; value++) {
-				expect(getRukuProgress(position, data, chapters), `${position.chapter}:${position.verse}`).toEqual({
+				expect(progressAt(position), `${position.chapter}:${position.verse}`).toEqual({
 					value,
 					max: length,
 				});
@@ -99,31 +95,25 @@ describe("ruku progress", () => {
 });
 
 describe("translations", () => {
-	it("ships the Hilali & Khan translation only", () => {
-		expect(Object.keys(TRANSLATIONS)).toEqual(["en.hilali"]);
+	it("maps every supplied verse to its chapter without modifying its text", async () => {
+		const source = await readFile(fileURLToPath(new URL("../../public/en.hilali.txt", import.meta.url).href), "utf8");
+		const data = parseTranslation(source, chapters);
+		const originalVerses = source.split(/\r?\n/).filter(line => /^\d+\|/.test(line));
+		expect(data.flat().length).toBe(6236);
+		expect(data.flat().map(item => `${item.chapter}|${item.verse}|${item.text}`)).toEqual(originalVerses);
+		for (const verse of data.flat()) {
+			const paragraphs = splitTranslationParagraphs(verse.text, TRANSLATION_LANGUAGE);
+			expect(paragraphs.join(""), `${verse.chapter}:${verse.verse}`).toBe(verse.text);
+			expect(paragraphs.every(paragraph => paragraph.trim().length > 0)).toBe(true);
+			if (verse.text.length < 500) expect(paragraphs).toEqual([verse.text]);
+		}
+		expect(splitTranslationParagraphs(data[1][216].text, TRANSLATION_LANGUAGE).length > 1).toBe(true);
+		for (const chapter of chapters) {
+			expect(data[chapter.id - 1].length).toBe(chapter.verses);
+			expect(data.flat()[chapter.start].chapter).toBe(chapter.id);
+		}
+		expect(data[113][5].verse).toBe(6);
 	});
-
-	for (const [id, translation] of Object.entries(TRANSLATIONS)) {
-		it(`${id}: every supplied verse maps to its chapter without modifying its text`, async () => {
-			const source = await readFile(fileURLToPath(new URL("../../public/en.hilali.txt", import.meta.url).href), "utf8");
-			const data = parseTranslation(source, chapters);
-			const originalVerses = source.split(/\r?\n/).filter(line => /^\d+\|/.test(line));
-			expect(data.flat().length).toBe(6236);
-			expect(data.flat().map(item => `${item.chapter}|${item.verse}|${item.text}`)).toEqual(originalVerses);
-			for (const verse of data.flat()) {
-				const paragraphs = splitTranslationParagraphs(verse.text, translation.language);
-				expect(paragraphs.join(""), `${id} ${verse.chapter}:${verse.verse}`).toBe(verse.text);
-				expect(paragraphs.every(paragraph => paragraph.trim().length > 0)).toBe(true);
-				if (verse.text.length < 500) expect(paragraphs).toEqual([verse.text]);
-			}
-			expect(splitTranslationParagraphs(data[1][216].text, translation.language).length > 1).toBe(true);
-			for (const chapter of chapters) {
-				expect(data[chapter.id - 1].length).toBe(chapter.verses);
-				expect(data.flat()[chapter.start].chapter).toBe(chapter.id);
-			}
-			expect(data[113][5].verse).toBe(6);
-		});
-	}
 
 	it("groups complete sentences without splitting quoted passages or changing whitespace", () => {
 		const quotation = 'She said, "This first sentence belongs to the quotation. This second sentence belongs here too. This last sentence closes the quotation." ';
@@ -165,7 +155,7 @@ describe("glosses", () => {
 		const source = await readFile(fileURLToPath(new URL("../../public/en.hilali.txt", import.meta.url).href), "utf8");
 		const data = parseTranslation(source, chapters);
 		for (const verse of data.flat()) {
-			const paragraphs = splitTranslationParagraphs(verse.text, TRANSLATIONS["en.hilali"].language);
+			const paragraphs = splitTranslationParagraphs(verse.text, TRANSLATION_LANGUAGE);
 			let verseDepth = 0;
 			for (const character of verse.text) {
 				if (character === "(" || character === "[") verseDepth++;
@@ -340,7 +330,7 @@ describe("chapter search", () => {
 });
 
 describe("saved state", () => {
-	it("validates, clamps, and deduplicates saved preferences", () => {
+	it("validates and clamps saved preferences", () => {
 		const saved = decodeState(
 			JSON.stringify({
 				translation: "missing",
@@ -350,7 +340,6 @@ describe("saved state", () => {
 			}),
 			chapters,
 		);
-		expect(saved.translation).toBe("en.hilali");
 		expect(saved.position).toEqual({ chapter: 1, verse: 1 });
 		expect(saved.fontSize).toBe(29);
 		expect(saved.theme).toBe("dark");
@@ -359,134 +348,83 @@ describe("saved state", () => {
 		expect(() => decodeState("null", chapters)).toThrow();
 	});
 
-	it("uses Hilali & Khan for new and removed translation preferences", () => {
-		expect(decodeState(null, chapters).translation).toBe("en.hilali");
+	it("keeps the position, size, and theme saved by earlier versions", () => {
 		const saved = {
-			translation: "en.itani",
+			schemaVersion: 11,
+			translation: "en.hilali",
 			position: { chapter: 2, verse: 255 },
 			fontSize: 25,
 			theme: "dark",
 		};
-		const migrated = decodeState(JSON.stringify(saved), chapters);
-		expect({
-			translation: migrated.translation,
-			position: migrated.position,
-			fontSize: migrated.fontSize,
-			theme: migrated.theme,
-		}).toEqual({ ...saved, translation: "en.hilali" });
-		expect(migrated.schemaVersion).toBe(READER_SCHEMA_VERSION);
-		expect(migrated.readingData).toEqual(createDefaultReadingData());
-		for (const translation of Object.keys(TRANSLATIONS)) {
-			expect(decodeState(JSON.stringify({ ...saved, translation }), chapters).translation).toBe(translation);
-		}
+		expect(decodeState(JSON.stringify(saved), chapters)).toEqual({
+			position: saved.position,
+			fontSize: 25,
+			theme: "dark",
+			readingData: createDefaultReadingData(),
+		});
 	});
 
 	it("validates, keeps immutable, and bounds reader state changes", () => {
 		const initial = decodeState(null, chapters);
-		const positioned = reduceReaderState(
-			initial,
-			{
-				type: "position/set",
-				position: { chapter: 2, verse: 255 },
-			},
-			chapters,
-		);
+		const positioned = reduceReaderState(initial, { type: "position/set", position: { chapter: 2, verse: 255 } }, chapters);
 		expect(initial.position).toEqual({ chapter: 1, verse: 1 });
 		expect(positioned.position).toEqual({ chapter: 2, verse: 255 });
-
-		const translated = reduceReaderState(
-			positioned,
-			{
-				type: "translation/set",
-				translation: "en.hilali",
-			},
-			chapters,
-		);
-		expect(translated.translation).toBe("en.hilali");
-		expect(reduceReaderState(translated, { type: "font-size/adjust", delta: 20 }, chapters).fontSize).toBe(29);
+		expect(reduceReaderState(positioned, { type: "font-size/adjust", delta: 20 }, chapters).fontSize).toBe(29);
 		expect(reduceReaderState(initial, { type: "font-size/adjust", delta: -20 }, chapters).fontSize).toBe(17);
 		expect(reduceReaderState(initial, { type: "theme/toggle" }, chapters).theme).toBe("dark");
 		expect(() => reduceReaderState(initial, { type: "position/set", position: { chapter: 1, verse: 8 } }, chapters)).toThrow(
 			/invalid ayah/,
 		);
-		expect(() => reduceReaderState(initial, { type: "translation/set", translation: "missing" as TranslationId }, chapters)).toThrow(
-			/unsupported/,
-		);
 		expect(() => reduceReaderState(initial, { type: "font-size/adjust", delta: 1.5 }, chapters)).toThrow(/integer/);
-		expect(() => reduceReaderState(initial, { type: "unknown" } as unknown as ReaderAction, chapters)).toThrow(/Unknown reader state action/);
 	});
 });
 
 describe("preferences storage", () => {
 	it("keeps the existing key and propagates storage failures", () => {
 		const values = new Map<string, string>();
-		const storage: PreferencesStorage = {
-			getItem: key => values.get(key) ?? null,
-			setItem: (key, value) => {
+		const storage = {
+			getItem: (key: string) => values.get(key) ?? null,
+			setItem: (key: string, value: string) => {
 				values.set(key, value);
 			},
 		};
-		const preferences = createPreferencesStore(storage, chapters);
-		expect(preferences.load().translation).toBe("en.hilali");
-		const saved = {
-			...decodeState(null, chapters),
-			position: { chapter: 2, verse: 255 },
-		};
-		preferences.save(saved);
-		expect(values.has("quran-reader:v1")).toBe(true);
+		expect(loadState(storage, chapters)).toEqual(decodeState(null, chapters));
+		const saved = { ...decodeState(null, chapters), position: { chapter: 2, verse: 255 } };
+		saveState(storage, saved);
 		expect(PREFERENCES_KEY).toBe("quran-reader:v1");
-		expect(preferences.load()).toEqual(saved);
-		expect(() =>
-			createPreferencesStore(
-				{
-					getItem() {
-						throw new Error("Storage unavailable.");
-					},
-					setItem() {
-						throw new Error("Storage unavailable.");
-					},
-				},
-				chapters,
-			).load(),
-		).toThrow(/Storage unavailable/);
+		expect(values.has("quran-reader:v1")).toBe(true);
+		expect(loadState(storage, chapters)).toEqual(saved);
+		const broken = { getItem(): string | null { throw new Error("Storage unavailable."); } };
+		expect(() => loadState(broken, chapters)).toThrow(/Storage unavailable/);
 	});
 });
 
-describe("translation repository", () => {
-	it("caches successful loads and shares concurrent requests", async () => {
+describe("translation loader", () => {
+	it("loads once and shares concurrent requests", async () => {
 		const source = await readFile(fileURLToPath(new URL("../../public/en.hilali.txt", import.meta.url).href), "utf8");
 		let requests = 0;
-		const fetchMock: TranslationFetch = async file => {
+		const loadTranslation = createTranslationLoader(chapters, async file => {
 			requests++;
 			expect(file).toBe("en.hilali.txt");
 			await Promise.resolve();
 			return new Response(source, { status: 200 });
-		};
-		const repository = createTranslationRepository(fetchMock);
-		const [first, second] = await Promise.all([
-			repository.load("en.hilali", chapters),
-			repository.load("en.hilali", chapters),
-		]);
+		});
+		const [first, second] = await Promise.all([loadTranslation(), loadTranslation()]);
 		expect(first).toBe(second);
-		expect(repository.getLoaded("en.hilali")).toBe(first);
+		expect(await loadTranslation()).toBe(first);
 		expect(requests).toBe(1);
-		expect(await repository.load("en.hilali", chapters)).toBe(first);
-		expect(requests).toBe(1);
-		await expect(repository.load("missing", chapters)).rejects.toThrow(/Unknown translation/);
 	});
 
 	it("reports failed requests and retries them", async () => {
 		const source = await readFile(fileURLToPath(new URL("../../public/en.hilali.txt", import.meta.url).href), "utf8");
 		let requests = 0;
-		const fetchMock: TranslationFetch = async () => {
+		const loadTranslation = createTranslationLoader(chapters, async () => {
 			requests++;
 			if (requests === 1) return new Response(null, { status: 503 });
 			return new Response(source, { status: 200 });
-		};
-		const repository = createTranslationRepository(fetchMock);
-		await expect(repository.load("en.hilali", chapters)).rejects.toThrow(/503/);
-		expect(repository.getLoaded("en.hilali")).toBeUndefined();
-		expect((await repository.load("en.hilali", chapters)).flat().length).toBe(6236);
+		});
+		await expect(loadTranslation()).rejects.toThrow(/503/);
+		expect((await loadTranslation()).flat().length).toBe(6236);
 		expect(requests).toBe(2);
 	});
 });

@@ -9,8 +9,8 @@ translation.
 - Complete Tanzil chapter and ayah metadata is baked in: verses, revelation
   order, revelation place, rukus, pages, manzils, hizb quarters, juzs, and
   sajdas.
-- Resume the saved ayah and see overall and daily ruku progress. Reading
-  progress, settings, and recent activity stay in this browser by default.
+- Resume the saved ayah and see today's ruku progress. The position,
+  settings, and the rukus finished this week stay in this browser.
 - Daily progress review, the five daily prayers with adjustable times, and
   optional browser reminders.
 - Each ayah's Arabic words are shown right to left in the King Fahad Complex
@@ -37,17 +37,17 @@ npm install
 npm run dev
 ```
 
-Wrangler serves the reader at `http://localhost:8787`. The Worker runs locally
-without a Cloudflare account.
+Vite serves the reader and the Worker at `http://localhost:5173`. The Worker
+runs locally without a Cloudflare account; reading the translation aloud also
+needs `ELEVENLABS_API_KEY` in `.env`.
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Runs the Worker and the reader locally with hot reload. |
 | `npm test` | Runs the Vitest suites for the Worker and the reader modules. |
-| `npm run check` | Syntax-checks the reader modules and type-checks the Worker. |
-| `npm run typecheck` | Type-checks `src/` and `test/` with the generated Worker types. |
+| `npm run check` | Type-checks everything, then runs the tests. |
 | `npm run cf-typegen` | Regenerates `worker-configuration.d.ts` after a config change. |
-| `npm run deploy` | Publishes the Worker and its assets. |
+| `npm run deploy` | Builds and publishes the Worker and its assets. |
 
 
 ## Reader Features
@@ -65,7 +65,8 @@ without a Cloudflare account.
 - Settings lists the five daily prayers, Fajr, Dhuhr, Asr, Maghrib, and Isha.
   Each prayer keeps its adhan and iqama times, which can be adjusted to match
   your location and season; the prayers themselves are fixed and cannot be
-  added or removed. The reader can remind you 5 minutes before
+  added or removed. Only the times you change are saved, so any time you have
+  not changed follows the defaults in `src/lib/reading-data.ts`. The reader can remind you 5 minutes before
   the iqama, and once 15 minutes after it to read one ruku.
 - A gold dot on the tab icon shows that the latest prayer's ruku is waiting. It
   clears when you finish a ruku, and missed prayers do not pile up.
@@ -83,10 +84,6 @@ without a Cloudflare account.
   motion-free fade signals a new ayah; reduced-motion preferences disable it.
 - The exact selected ayah and preferences are saved in this browser's local
   storage. Nothing is sent to a server.
-- If you have already read further on another device, **Mark earlier rukus as
-  read** in Settings catches up the overall progress and the lifetime
-  totals on this device. Daily activity is left unchanged,
-  because the days are not known.
 - Reopening the app returns to the exact saved ayah. An explicit ayah link
   opens that ayah.
 - Press `/` to find a chapter, `Space` or `→` for the next ayah, `←` for the
@@ -128,26 +125,27 @@ Arabic words, tafsir and recitation need a connection.
 
 ## Architecture
 
-The project is a single Cloudflare Worker. [`public/`](public) holds the reader
-itself — plain HTML, CSS, and browser JavaScript modules with no build step —
-and is served as Workers Static Assets. [`src/index.ts`](src/index.ts) answers
-`/health` and the JSON fallback for unknown paths. The Worker holds no secrets
-and makes no outbound requests.
+The project is a single Cloudflare Worker. Vite builds the React reader in
+[`src/`](src) and serves it, with [`public/`](public), as Workers Static
+Assets. [`worker/index.ts`](worker/index.ts) answers `/health`, the
+translation reading under `/api/speech/`, and a JSON 404 for anything else.
+The Worker's only secret is `ELEVENLABS_API_KEY`, and ElevenLabs is the only
+service it calls; each reading is cached at the edge so an ayah is paid for once.
 
-The reader modules keep their responsibilities: `reader.js` contains pure Quran
-data, parsing, and navigation logic; `reader-state.js` owns validated
-state transitions; `preferences-store.js` isolates browser persistence; and
-`translation-repository.js` loads, validates, and caches translation data.
-`reading-data.js` validates the versioned local reading history and computes
-progress, pace, and section membership. `word-by-word.ts` loads and validates
-each ayah's words and recitation timings from Quran.com, and `tafsir.ts` turns
-the tafsir's HTML into plain blocks. `app.js` connects those modules to the
-browser UI and interaction behavior.
-Paragraph grouping uses the browser's standard `Intl.Segmenter` API.
+In `src/lib/`:
+
+- `reader.ts` — chapters, ayah metadata, translation parsing and paragraphs,
+  navigation, and the saved state with its reducer.
+- `reading-data.ts` — the rukus, today's ruku count, the prayer schedule,
+  countdowns, reminders, and the ruku that is due.
+- `word-by-word.ts`, `mushaf-font.ts`, `tafsir.ts` — the Arabic words, their
+  timings and fonts, and the tafsir, from Quran.com.
+- `audio.ts`, `words.ts` — the translation reading's URLs, errors, and words.
+
+`App.tsx` connects them to the components in `src/components/`.
 
 Tests run in two Vitest projects: `test/worker/` runs inside the Workers
-runtime, and `test/node/` covers the reader modules and the deployment helpers
-in Node.
+runtime, and `test/node/` covers the reader modules in Node.
 
 ## Validate
 
@@ -161,18 +159,11 @@ Pull requests targeting `main` run these checks automatically through the
 
 ## Publish
 
-The Worker and its static assets are published together by
-[the deploy workflow](.github/workflows/deploy.yml). Merging to `main` deploys
-automatically: the workflow validates the revision, confirms the maintainer
-authorization, checks that the existing Worker identity is preserved, deploys,
-and then verifies the production identity and health.
-
+Merging to `main` runs [the deploy workflow](.github/workflows/deploy.yml): it
+validates the revision, runs `npm run deploy`, and checks `/health` on
+production. The `CLOUDFLARE_API_TOKEN` repository secret authorizes the deploy.
 Production reuses the existing `quran` Worker, so the reader stays on the same
-hostname. The retired sync Durable Object and its stored data are deleted by the
-`v2` migration the next time the Worker is deployed.
-
-Pull requests are validated only, and the reader is never published from a fork.
-
+hostname.
 
 ## Sources
 

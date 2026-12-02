@@ -3,10 +3,9 @@ import { AyahWordGrid } from "./AyahWordGrid";
 import { TafsirPanel } from "./TafsirPanel";
 import type { AyahWords } from "../lib/word-by-word";
 import { useMemo } from "react";
-import { splitTranslationGlosses, splitTranslationParagraphs } from "../lib/reader";
+import { TRANSLATION_LANGUAGE as language, splitTranslationGlosses, splitTranslationParagraphs } from "../lib/reader";
 import { wordIndexes, wordPieces } from "../lib/words";
 import type { WordPiece } from "../lib/words";
-import { TRANSLATIONS } from "../lib/reader";
 import { verseAudioLabel } from "../hooks/use-verse-audio";
 import type { VerseAudioSource, VerseAudioStatus } from "../hooks/use-verse-audio";
 import type { Verse } from "../lib/reader";
@@ -33,7 +32,6 @@ interface VerseCardProps {
 }
 
 export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage }: VerseCardProps) {
-	const language = TRANSLATIONS["en.hilali"].language;
 	const recitation = verseAudioLabel(audioStatus, verse, "recitation");
 	const reading = verseAudioLabel(audioStatus, verse, "translation");
 	const indexes = useMemo(() => wordIndexes(verse.text), [verse.text]);
@@ -49,7 +47,7 @@ export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spok
 			result.push(segments);
 		}
 		return result;
-	}, [verse.text, language, indexes]);
+	}, [verse.text, indexes]);
 	const renderPieces = (pieces: WordPiece[]) => pieces.map((piece, index) => (
 		piece.word < 0
 			? piece.text

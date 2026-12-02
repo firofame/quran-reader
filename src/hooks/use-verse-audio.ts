@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TRANSLATION_PLAYBACK_RATE, recitationUrl, translationErrorMessage, translationSpeechUrl } from "../lib/audio";
+import { TRANSLATION_PLAYBACK_RATE, translationErrorMessage, translationSpeechUrl } from "../lib/audio";
+import { recitationUrl } from "../lib/word-by-word";
 import type { Position } from "../lib/reader";
 
 export type VerseAudioState = "loading" | "playing" | "paused";

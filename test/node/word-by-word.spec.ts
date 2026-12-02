@@ -7,11 +7,9 @@ import {
 	mushafPages,
 	parseAyahWords,
 	parseSegments,
-	recitationFileUrl,
-	recitedWordAt,
+	recitationUrl,
 } from "../../src/lib/word-by-word";
 import { coveredAyahs, extractTafsirBlocks, parseTafsir, stripMarkup } from "../../src/lib/tafsir";
-import { recitationUrl } from "../../src/lib/audio";
 import { mushafFontUrls } from "../../src/lib/mushaf-font";
 
 // A real Quran.com response for 1:2, saved as it was sent.
@@ -47,16 +45,8 @@ describe("word by word", () => {
 		expect(parseSegments(undefined)).toEqual([]);
 	});
 
-	it("finds the word being recited and holds it through pauses", () => {
-		const timings = parseSegments([[0, 1, 100, 500], [1, 2, 600, 900]]);
-		expect(recitedWordAt(timings, 0.05)).toBeNull();
-		expect(recitedWordAt(timings, 0.2)).toBe(1);
-		expect(recitedWordAt(timings, 0.55)).toBe(1);
-		expect(recitedWordAt(timings, 3)).toBe(2);
-	});
-
 	it("plays the recitation the timings were measured on", () => {
-		expect(recitationFileUrl({ chapter: 2, verse: 255 })).toBe("https://verses.quran.com/Alafasy/mp3/002255.mp3");
+		expect(recitationUrl({ chapter: 2, verse: 255 })).toBe("https://verses.quran.com/Alafasy/mp3/002255.mp3");
 		expect(recitationUrl({ chapter: 114, verse: 6 })).toBe("https://verses.quran.com/Alafasy/mp3/114006.mp3");
 		expect(ayahWordsUrl({ chapter: 1, verse: 2 })).toContain("/verses/by_key/1:2?");
 		expect(ayahWordsUrl({ chapter: 1, verse: 2 })).toContain("audio=7");

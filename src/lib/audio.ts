@@ -1,13 +1,4 @@
-import { recitationFileUrl } from "./word-by-word";
 import type { Position } from "./reader";
-
-/**
- * One ayah's recitation (Mishary Rashid Alafasy) from Quran.com's CDN, the
- * same files the word-by-word timings were measured on.
- */
-export function recitationUrl(position: Position): string {
-	return recitationFileUrl(position);
-}
 
 /**
  * How fast the translation reading plays. Eleven v4 has no speed setting, so

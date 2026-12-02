@@ -3,12 +3,11 @@ import { DailyPanel } from "./DailyPanel";
 import { VerseCard } from "./VerseCard";
 import type { ReadingStage } from "./VerseCard";
 import { Icon } from "./Icon";
-import { findRuku, isRukuEnd } from "../lib/reading-data";
+import { findRuku, getRukuProgress, isRukuEnd } from "../lib/reading-data";
 import type { TodayStats } from "../lib/reading-data";
-import { findAyah, getRukuProgress, adjacentPosition } from "../lib/reader";
+import { MAX_FONT_SIZE, MIN_FONT_SIZE, adjacentPosition, findAyah } from "../lib/reader";
 import type { Position, Verse } from "../lib/reader";
 import { chapters, rukus } from "../lib/quran";
-import { QuranData } from "../lib/quran-data";
 import type { VerseAudioSource, VerseAudioStatus } from "../hooks/use-verse-audio";
 import type { PrayerCountdown } from "./DailyPanel";
 import type { AyahWords } from "../lib/word-by-word";
@@ -38,7 +37,7 @@ export function Reader({ position, verses, loading, loadError, today, countdown,
 	const chapter = chapters[position.chapter - 1];
 	const ayah = verses ? findAyah(verses, position.verse) : null;
 	const currentRuku = findRuku(position, rukus);
-	const rukuProgress = ayah && currentRuku ? getRukuProgress(position, QuranData, chapters) : null;
+	const rukuProgress = ayah && currentRuku ? getRukuProgress(position, currentRuku, chapters) : null;
 	const showNavigation = Boolean(ayah) && !loading;
 
 	const renderPaginationButton = (direction: number) => {
@@ -96,11 +95,11 @@ export function Reader({ position, verses, loading, loadError, today, countdown,
 			<div className="reader-font-control">
 				<span className="reading-option-label">Text size</span>
 				<div className="font-controls" role="group" aria-label="Reading text size">
-					<button id="font-down" type="button" aria-label="Decrease text size" disabled={fontSize <= 17} onClick={() => onFontSizeAdjust(-2)}>
+					<button id="font-down" type="button" aria-label="Decrease text size" disabled={fontSize <= MIN_FONT_SIZE} onClick={() => onFontSizeAdjust(-2)}>
 						A<span>−</span>
 					</button>
 					<span className="control-divider" aria-hidden="true"></span>
-					<button id="font-up" type="button" aria-label="Increase text size" disabled={fontSize >= 29} onClick={() => onFontSizeAdjust(2)}>
+					<button id="font-up" type="button" aria-label="Increase text size" disabled={fontSize >= MAX_FONT_SIZE} onClick={() => onFontSizeAdjust(2)}>
 						A<span>+</span>
 					</button>
 				</div>

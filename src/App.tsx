@@ -7,15 +7,13 @@ import { Sidebar } from "./components/Sidebar";
 import { Icon } from "./components/Icon";
 import { useNow } from "./hooks/use-now";
 import { useVerseAudio } from "./hooks/use-verse-audio";
-import { useSpokenWord } from "./hooks/use-spoken-word";
-import { useRecitedWord } from "./hooks/use-recited-word";
+import { useRecitedWord, useSpokenWord } from "./hooks/use-followed-word";
 import { createWordRepository, mushafPages } from "./lib/word-by-word";
 import { loadMushafFonts } from "./lib/mushaf-font";
 import type { ReadingStage } from "./components/VerseCard";
 import type { VerseAudioSource } from "./hooks/use-verse-audio";
 import type { AyahWords } from "./lib/word-by-word";
 import {
-	DEFAULT_PRAYER_TIMES,
 	findRuku,
 	formatCountdown,
 	getNextPrayerMoment,
@@ -24,26 +22,21 @@ import {
 	getRukuDue,
 	getTodayStats,
 	isRukuEnd,
-	pendingEarlierRukus,
 	recordRukuCompletion,
-	recordRukusAsRead,
-	recordVerseVisit,
-	resolveStartupPosition,
+	setPrayerTime,
 } from "./lib/reading-data";
-import type { PrayerId, ReadingSettings, Ruku } from "./lib/reading-data";
-import { adjacentPosition, decodeState, parseHash } from "./lib/reader";
-import type { Position, ReaderState } from "./lib/reader";
-import { createReaderReducer } from "./lib/reader-state";
-import { createPreferencesStore } from "./lib/preferences-store";
-import { createTranslationRepository } from "./lib/translation-repository";
+import type { PrayerId, PrayerTimes, ReadingSettings, Ruku } from "./lib/reading-data";
+import { adjacentPosition, decodeState, loadState, parseHash, reduceReaderState, saveState } from "./lib/reader";
+import type { Position, ReaderAction, ReaderState, Verse } from "./lib/reader";
+import { createTranslationLoader } from "./lib/translation-repository";
 import { chapters, rukus } from "./lib/quran";
 
 type Page = "reader" | "settings";
 type ScrollMode = "top" | "nearest" | "none";
 
-const preferences = createPreferencesStore(globalThis.localStorage, chapters);
-const translationRepository = createTranslationRepository();
+const loadTranslation = createTranslationLoader(chapters);
 const wordRepository = createWordRepository();
+const reducer = (state: ReaderState, action: ReaderAction) => reduceReaderState(state, action, chapters);
 
 interface Initialization {
 	state: ReaderState;
@@ -51,26 +44,19 @@ interface Initialization {
 }
 
 function initializeReader(): Initialization {
-	// Drop configuration left by the former cross-device sync feature.
-	try {
-		globalThis.localStorage.removeItem("quran-reader:sync:v1");
-	} catch {
-		// Storage may be unavailable; there is nothing to clean up then.
-	}
 	let state: ReaderState;
 	let notice: NoticeState | null = null;
 	try {
-		state = preferences.load();
+		state = loadState(globalThis.localStorage, chapters);
 	} catch (error) {
 		console.error("Unable to read saved Quran reader preferences:", error);
 		state = decodeState(null, chapters);
 		notice = { message: "Your saved preferences could not be read. Default preferences have been restored.", persistent: true };
 	}
 	const hashPosition = parseHash(globalThis.location.hash, chapters);
-	// A browser reload or explicit verse link should keep the visible ayah.
-	const startup = resolveStartupPosition({ hashPosition, savedPosition: state.position });
-	if (startup.source === "link") {
-		state = createReaderReducer(chapters)(state, { type: "position/set", position: startup.position });
+	// An explicit verse link opens its ayah; otherwise the saved ayah opens.
+	if (hashPosition) {
+		state = { ...state, position: hashPosition };
 	} else if (globalThis.location.hash && globalThis.location.hash !== "#main" && !hashPosition) {
 		notice = { message: "That verse link isn't valid. Your last reading position has been opened.", persistent: false };
 	}
@@ -85,14 +71,14 @@ function openingLine(text: string): string {
 
 export function App() {
 	const [initial] = useState(initializeReader);
-	const [state, dispatch] = useReducer(createReaderReducer(chapters), initial.state);
+	const [state, dispatch] = useReducer(reducer, initial.state);
 	const [notice, setNotice] = useState<NoticeState | null>(initial.notice);
 	const [activePage, setActivePage] = useState<Page>("reader");
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [minimalOpen, setMinimalOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [mobile, setMobile] = useState(() => matchMedia("(max-width: 760px)").matches);
-	const [translationStatus, setTranslationStatus] = useState<"loading" | "ready" | "error">("loading");
+	const [translation, setTranslation] = useState<Verse[][] | "loading" | "error">("loading");
 	const [loadAttempt, setLoadAttempt] = useState(0);
 
 	const storageFailedRef = useRef(false);
@@ -101,7 +87,7 @@ export function App() {
 	const scheduleRef = useRef<(() => void) | undefined>(undefined);
 	const latestRef = useRef({
 		state: initial.state,
-		loading: true,
+		translation: null as Verse[][] | null,
 		menuOpen: false,
 		minimalOpen: false,
 		activePage: "reader" as Page,
@@ -110,7 +96,7 @@ export function App() {
 	// latest committed values.
 	latestRef.current = {
 		state,
-		loading: translationStatus === "loading",
+		translation: Array.isArray(translation) ? translation : null,
 		menuOpen,
 		minimalOpen,
 		activePage,
@@ -181,7 +167,7 @@ export function App() {
 	// Every committed state change is written back to browser storage.
 	useEffect(() => {
 		try {
-			preferences.save(state);
+			saveState(globalThis.localStorage, state);
 		} catch (error) {
 			if (!storageFailedRef.current) {
 				console.error("Unable to save Quran reader preferences:", error);
@@ -190,18 +176,6 @@ export function App() {
 			}
 		}
 	}, [state, notify]);
-
-	useEffect(() => {
-		const onPageHide = () => {
-			try {
-				preferences.save(latestRef.current.state);
-			} catch {
-				// The persist effect has already reported storage problems.
-			}
-		};
-		window.addEventListener("pagehide", onPageHide);
-		return () => window.removeEventListener("pagehide", onPageHide);
-	}, []);
 
 	// Document chrome: theme, reading size, and the reading progress title.
 	useEffect(() => {
@@ -219,34 +193,32 @@ export function App() {
 		document.title = `${currentRuku ? `Ruku ${currentRuku.id}` : `Ayah ${state.position.chapter}:${state.position.verse}`} · ${dayLabel} — The Quran`;
 	}, [state.position, state.readingData]);
 
-	// The translation file loads once per translation id and is cached.
+	// The translation file loads once and is kept for as long as the page is open.
 	useEffect(() => {
 		let cancelled = false;
-		setTranslationStatus("loading");
-		translationRepository.load(state.translation, chapters)
-			.then(() => {
-				if (!cancelled) setTranslationStatus("ready");
-			})
-			.catch(error => {
+		setTranslation("loading");
+		loadTranslation().then(
+			verses => {
+				if (!cancelled) setTranslation(verses);
+			},
+			error => {
 				if (cancelled) return;
 				console.error("Unable to load Quran translation:", error);
-				setTranslationStatus("error");
-			});
+				setTranslation("error");
+			},
+		);
 		return () => {
 			cancelled = true;
 		};
-	}, [state.translation, loadAttempt]);
+	}, [loadAttempt]);
 
-	const goTo = useCallback((position: Position, record: boolean, scroll: ScrollMode = "none") => {
+	const goTo = useCallback((position: Position, scroll: ScrollMode = "none") => {
 		const previous = latestRef.current.state.position;
 		if (previous.chapter !== position.chapter || previous.verse !== position.verse) {
 			stopAudio();
 		}
 		dispatch({ type: "position/set", position });
 		history.replaceState(null, "", `#${position.chapter}:${position.verse}`);
-		if (record) {
-			dispatch({ type: "reading-data/update", update: readingData => recordVerseVisit(readingData, position, new Date()) });
-		}
 		if (scroll === "top") {
 			window.scrollTo({ top: 0, behavior: "instant" });
 		}
@@ -258,16 +230,15 @@ export function App() {
 	const completeRuku = useCallback((ruku: Ruku) => {
 		dispatch({ type: "reading-data/update", update: readingData => recordRukuCompletion(readingData, ruku, new Date()) });
 		const next = rukus[ruku.id];
-		if (next) goTo(next.start, false, "top");
+		if (next) goTo(next.start, "top");
 		return next?.start ?? null;
 	}, [goTo]);
 
 	const moveAyah = useCallback((direction: number) => {
 		const current = latestRef.current;
-		if (current.loading) return;
+		if (!current.translation) return;
 		const currentRuku = findRuku(current.state.position, rukus);
 		if (direction === 1 && currentRuku && isRukuEnd(current.state.position, currentRuku)) {
-			dispatch({ type: "reading-data/update", update: readingData => recordVerseVisit(readingData, current.state.position, new Date()) });
 			const next = completeRuku(currentRuku);
 			// Moving on is a direct user action, so the browser lets the
 			// translation reading start straight away.
@@ -279,7 +250,7 @@ export function App() {
 		}
 		const target = adjacentPosition(current.state.position, direction, chapters);
 		if (target) {
-			goTo(target, true, target.chapter !== current.state.position.chapter ? "top" : "nearest");
+			goTo(target, target.chapter !== current.state.position.chapter ? "top" : "nearest");
 			setStage({ position: target, stage: "translation" });
 			playAudio(target, "translation");
 		}
@@ -293,7 +264,7 @@ export function App() {
 			if (position) {
 				setActivePage("reader");
 				setMenuOpen(false);
-				goTo(position, false, "top");
+				goTo(position, "top");
 			} else {
 				notify("That verse link isn't valid. Choose a chapter or verse to continue.");
 			}
@@ -432,7 +403,7 @@ export function App() {
 				const due = getRukuDue(latest.readingData, new Date(Math.max(Date.now(), next.at)));
 				if (due) {
 					const { chapter, verse } = latest.position;
-					const text = translationRepository.getLoaded(latest.translation)?.[chapter - 1]?.[verse - 1]?.text;
+					const text = latestRef.current.translation?.[chapter - 1]?.[verse - 1]?.text;
 					show(`After ${due.name}, one ruku`, text ? openingLine(text) : `Continue from ${chapter}:${verse}.`);
 				}
 			}
@@ -456,17 +427,6 @@ export function App() {
 		return () => document.removeEventListener("visibilitychange", onVisibilityChange);
 	}, [schedulePrayerReminder]);
 
-	const onMarkEarlierRukus = useCallback(() => {
-		const current = latestRef.current.state;
-		const currentRuku = findRuku(current.position, rukus);
-		const pending = pendingEarlierRukus(current.readingData, currentRuku?.id ?? null, rukus);
-		if (!currentRuku || pending === 0) return;
-		const plural = pending === 1 ? "ruku" : "rukus";
-		if (!window.confirm(`Mark ${pending} earlier ${plural} as read? The overall progress and the lifetime totals catch up. Daily activity stays unchanged.`)) return;
-		dispatch({ type: "reading-data/update", update: readingData => recordRukusAsRead(readingData, currentRuku.id, rukus) });
-		notify(`Marked ${pending} earlier ${plural} as read.`);
-	}, [notify]);
-
 	const onRemindersChange = useCallback((enabled: boolean) => {
 		if (!enabled) {
 			updateSetting("remindersEnabled", false);
@@ -488,27 +448,20 @@ export function App() {
 		});
 	}, [notify, schedulePrayerReminder, updateSetting]);
 
-	const onPrayerTimeChange = useCallback((prayerId: PrayerId, field: "adhan" | "iqama", time: string) => {
+	const onPrayerTimeChange = useCallback((prayerId: PrayerId, field: keyof PrayerTimes, time: string) => {
 		if (!time) return;
-		const times = latestRef.current.state.readingData.settings.prayerTimes;
-		const current = times[prayerId] ?? DEFAULT_PRAYER_TIMES[prayerId];
-		updateSetting("prayerTimes", {
-			...times,
-			[prayerId]: { ...current, [field]: time },
-		});
+		updateSetting("prayerTimes", setPrayerTime(latestRef.current.state.readingData.settings.prayerTimes, prayerId, field, time));
 		schedulePrayerReminder();
 	}, [schedulePrayerReminder, updateSetting]);
 
 	const onSelectChapter = useCallback((chapterId: number) => {
 		setActivePage("reader");
-		goTo({ chapter: chapterId, verse: 1 }, false, "top");
+		goTo({ chapter: chapterId, verse: 1 }, "top");
 		closeMenu();
 	}, [closeMenu, goTo]);
 
 	const today = getTodayStats(state.readingData);
-	const verses = translationStatus === "ready"
-		? translationRepository.getLoaded(state.translation)?.[state.position.chapter - 1] ?? null
-		: null;
+	const verses = Array.isArray(translation) ? translation[state.position.chapter - 1] ?? null : null;
 
 	return (
 		<>
@@ -564,8 +517,8 @@ export function App() {
 						<Reader
 							position={state.position}
 							verses={verses}
-							loading={translationStatus === "loading"}
-							loadError={translationStatus === "error"}
+							loading={translation === "loading"}
+							loadError={translation === "error"}
 							today={today}
 							countdown={countdown}
 							shortcutsSeen={state.readingData.settings.shortcutsSeen}
@@ -587,9 +540,8 @@ export function App() {
 					</div>
 					<div hidden={activePage !== "settings"}>
 						<SettingsPage
-							readingData={state.readingData}
-							position={state.position}
-							onMarkEarlierRukus={onMarkEarlierRukus}
+							schedule={schedule}
+							remindersEnabled={state.readingData.settings.remindersEnabled}
 							onPrayerTimeChange={onPrayerTimeChange}
 							onRemindersChange={onRemindersChange}
 						/>

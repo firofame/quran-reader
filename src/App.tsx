@@ -479,7 +479,7 @@ export function App() {
 				<button type="button" onClick={() => showPage("reader")}>Return to reading</button>
 				<button type="button" onClick={() => showPage("settings")}>Settings</button>
 			</div>
-			<audio id="verse-audio" preload="none" hidden ref={audioRef} />
+			<audio id="verse-audio" preload="none" crossOrigin="anonymous" hidden ref={audioRef} />
 		</>
 	);
 }

@@ -20,6 +20,13 @@ function sameAudio(status: VerseAudioStatus | null, position: Position, source: 
 type RecitationLabel = "play" | "pause" | "loading";
 
 /**
+ * How loud each source plays. The recitation is mastered about 9 dB louder
+ * than the translation reading (about -17 against -26 LUFS), so it is turned
+ * down to match: 10^(-9/20) is about 0.35.
+ */
+export const SOURCE_GAIN: Record<VerseAudioSource, number> = { recitation: 0.35, translation: 1 };
+
+/**
  * Plays one ayah: the recitation from the Quran.com CDN, or the English
  * translation read aloud by the Worker. Both share one audio element, so they
  * never talk over each other. Playback starts only after the direct user
@@ -34,6 +41,28 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 	const requestRef = useRef(0);
 	const statusRef = useRef<VerseAudioStatus | null>(null);
 	const [status, setStatus] = useState<VerseAudioStatus | null>(null);
+	const gainRef = useRef<GainNode | null>(null);
+
+	/**
+	 * Sets how loud the next playback is. The audio runs through Web Audio,
+	 * because iOS ignores an audio element's volume. It is set up on the first
+	 * play, which is always a direct user action, so the browser lets it run.
+	 */
+	const setLoudness = useCallback((audio: HTMLAudioElement, source: VerseAudioSource) => {
+		if (!gainRef.current && typeof AudioContext !== "undefined") {
+			const context = new AudioContext();
+			const gain = context.createGain();
+			context.createMediaElementSource(audio).connect(gain).connect(context.destination);
+			gainRef.current = gain;
+		}
+		const gain = gainRef.current;
+		if (!gain) {
+			audio.volume = SOURCE_GAIN[source];
+			return;
+		}
+		gain.gain.value = SOURCE_GAIN[source];
+		if (gain.context.state === "suspended") void (gain.context as AudioContext).resume();
+	}, []);
 
 	const applyStatus = useCallback((next: VerseAudioStatus | null) => {
 		statusRef.current = next;
@@ -64,6 +93,7 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 		stop();
 		const request = ++requestRef.current;
 		applyStatus({ position, source, state: "loading" });
+		setLoudness(audio, source);
 		audio.src = source === "translation" ? translationSpeechUrl(position) : recitationUrl(position);
 		audio.currentTime = 0;
 		audio.onended = () => finish(request, true);
@@ -80,7 +110,7 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 			finish(request, false);
 			reportError(source, onError);
 		});
-	}, [applyStatus, finish, onError, stop]);
+	}, [applyStatus, finish, onError, setLoudness, stop]);
 
 	const toggle = useCallback((position: Position, source: VerseAudioSource = "recitation") => {
 		const audio = audioRef.current;
@@ -97,6 +127,7 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 		}
 		const request = requestRef.current;
 		applyStatus({ ...current, state: "loading" });
+		setLoudness(audio, source);
 		audio.play().then(() => {
 			if (request !== requestRef.current) return;
 			const active = statusRef.current;
@@ -109,7 +140,7 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 			finish(request, false);
 			reportError(source, onError);
 		});
-	}, [applyStatus, finish, onError, play]);
+	}, [applyStatus, finish, onError, play, setLoudness]);
 
 	return { audioRef, status, play, toggle, stop };
 }

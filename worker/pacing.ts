@@ -1,57 +1,53 @@
-/** What reads the translation, and how it is paced. Kept free of Worker types so it can be tested in Node. */
+/** What reads the translation, and how. Kept free of Worker types so it can be tested in Node. */
 
-/** The premade voice that reads the translation: George, a warm narrator. */
-export const READER_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb";
-/** Eleven v4, the highest-quality model: the reading is made once and cached, so Turbo's lower latency buys little here. */
-export const READER_MODEL_ID = "eleven_v4";
+/** Inworld TTS-2, the highest-quality Inworld model. */
+export const READER_MODEL_ID = "inworld-tts-2";
+/** The built-in voice that reads the translation: Winston, a warm, mature British storyteller. */
+export const READER_VOICE_ID = "Winston";
+/** Slower than normal, so each phrase has time to be taken in. Inworld advises at least 0.8. */
+export const READER_SPEAKING_RATE = 0.8;
+
 /**
  * Turns the translation into the text the voice reads.
  *
- * Eleven v4 pauses at ellipses, so every sentence and clause ends with a
- * longer pause, which gives the listener time to take each phrase in.
+ * Inworld TTS-2 takes anything in square brackets as an instruction on how to
+ * speak, and leaves it unspoken. Hilali & Khan puts many of its glosses in
+ * square brackets, so they are read as parentheses instead. The text keeps its
+ * length and its words, so word N of the reading is word N on screen.
  */
-export function pacedText(text: string): string {
-	return text
-		.replace(/\s+/g, " ")
-		.trim()
-		.replace(/(?<!\.)\.\s+(?=\S)/g, "... ")
-		.replace(/([;:!?])\s+(?=\S)/g, "$1... ");
+export function spokenText(text: string): string {
+	return text.replace(/\[/g, "(").replace(/\]/g, ")");
 }
 
-/** One piece of a reading's timing, as ElevenLabs sends it with each audio chunk. */
-export interface AlignmentChunk {
-	chars: string[];
-	char_start_times_ms: number[];
-	char_durations_ms: number[];
+/** When each piece of the text is spoken, as Inworld returns it with `timestampType: "WORD"`. */
+export interface WordAlignment {
+	words: string[];
+	wordStartTimeSeconds: number[];
+	wordEndTimeSeconds: number[];
 }
 
 /**
  * When each word is spoken, as [start, end] seconds from the start of the reading.
  *
- * Each chunk's times start again at zero, and the chunks follow on from each
- * other, so every chunk is moved along by the length of the ones before it.
- * Words are the runs of characters between spaces, which is how the reader
- * splits the ayah too: the pacing only adds dots to the end of a word.
+ * Inworld's pieces cover the whole text, spaces and punctuation included, and
+ * may hold a space and a bracket together. A word is a run of characters
+ * between spaces, which is how the reader splits the ayah too.
  */
-export function wordTimings(chunks: readonly AlignmentChunk[]): [number, number][] {
+export function wordTimings(alignment: WordAlignment): [number, number][] {
 	const words: [number, number][] = [];
-	let offset = 0;
 	let inWord = false;
-	for (const chunk of chunks) {
-		let chunkEnd = 0;
-		chunk.chars.forEach((character, index) => {
-			const start = offset + (chunk.char_start_times_ms[index] ?? 0);
-			const end = start + (chunk.char_durations_ms[index] ?? 0);
-			chunkEnd = Math.max(chunkEnd, end - offset);
+	alignment.words.forEach((piece, index) => {
+		const start = alignment.wordStartTimeSeconds[index] ?? 0;
+		const end = alignment.wordEndTimeSeconds[index] ?? start;
+		for (const character of piece) {
 			if (/\s/.test(character)) {
 				inWord = false;
-				return;
+				continue;
 			}
 			if (!inWord) words.push([start, end]);
 			else words[words.length - 1][1] = end;
 			inWord = true;
-		});
-		offset += chunkEnd;
-	}
-	return words.map(([start, end]) => [Math.round(start) / 1000, Math.round(end) / 1000]);
+		}
+	});
+	return words.map(([start, end]) => [Math.round(start * 1000) / 1000, Math.round(end * 1000) / 1000]);
 }

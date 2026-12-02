@@ -18,8 +18,9 @@
 		"not_found_handling": "single-page-application"
 	},
 	/**
-	 * Secrets: ELEVENLABS_API_KEY reads the translation aloud. Locally it comes
-	 * from .env; in production set it with `wrangler secret put ELEVENLABS_API_KEY`.
+	 * Secrets: INWORLD_API_KEY (the Base64 "Basic" credentials from the Inworld
+	 * Portal) reads the translation aloud. Locally it comes from .env; in
+	 * production set it with `wrangler secret put INWORLD_API_KEY`.
 	 */
 	/**
 	 * The sync feature has been removed. These migrations keep the deployment

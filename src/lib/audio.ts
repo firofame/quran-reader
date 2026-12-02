@@ -1,12 +1,5 @@
 import type { Position } from "./reader";
 
-/**
- * How fast the translation reading plays. Eleven v4 has no speed setting, so
- * the reading is slowed in the browser, with the pitch kept, to give each
- * phrase time to be taken in.
- */
-export const TRANSLATION_PLAYBACK_RATE = 0.8;
-
 /** The Worker route that reads an ayah's English translation aloud. */
 export function translationSpeechUrl(position: Position): string {
 	return `/api/speech/${position.chapter}/${position.verse}`;
@@ -21,21 +14,15 @@ const TRANSLATION_FAILED = "The translation could not be read aloud. Check your 
 
 /**
  * Why a translation reading failed, in words for the reader. Asks the Worker
- * whether ElevenLabs has run out of credits, since the audio element cannot
- * say why a reading failed.
+ * whether reading aloud is set up, since the audio element cannot say why a
+ * reading failed.
  */
 export async function translationErrorMessage(fetchStatus: typeof fetch = fetch): Promise<string> {
 	try {
 		const response = await fetchStatus("/api/speech/status");
 		if (!response.ok) return TRANSLATION_FAILED;
-		const status = await response.json() as { configured?: boolean; outOfCredits?: boolean | null; resetsAt?: string | null };
-		if (status.configured === false) return "Reading aloud is not set up on this site yet.";
-		if (status.outOfCredits !== true) return TRANSLATION_FAILED;
-		const reset = status.resetsAt ? new Date(status.resetsAt) : null;
-		const when = reset && !Number.isNaN(reset.getTime())
-			? ` It will work again after ${reset.toLocaleDateString(undefined, { day: "numeric", month: "long" })}.`
-			: "";
-		return `Reading aloud has used up this month’s ElevenLabs credits.${when} Ayahs already heard still play.`;
+		const status = await response.json() as { configured?: boolean };
+		return status.configured === false ? "Reading aloud is not set up on this site yet." : TRANSLATION_FAILED;
 	} catch {
 		return TRANSLATION_FAILED;
 	}

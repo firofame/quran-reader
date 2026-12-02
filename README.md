@@ -3,8 +3,6 @@
 A quiet, responsive Quran reader with the English Hilali & Khan
 translation.
 
-- Explore 114 chapters with search across chapter names, meanings, and chapter
-  numbers.
 - Read the Hilali & Khan (English) translation of all 6,236 ayahs.
 - Complete Tanzil chapter and ayah metadata is baked in: verses, revelation
   order, revelation place, rukus, pages, manzils, hizb quarters, juzs, and
@@ -86,7 +84,7 @@ needs `ELEVENLABS_API_KEY` in `.env`.
   storage. Nothing is sent to a server.
 - Reopening the app returns to the exact saved ayah. An explicit ayah link
   opens that ayah.
-- Press `/` to find a chapter, `Space` or `→` for the next ayah, `←` for the
+- Press `Space` or `→` for the next ayah, `←` for the
   previous one, and `Escape` for the small reading menu.
 
 Translations are loaded from the supplied local file and retained in memory

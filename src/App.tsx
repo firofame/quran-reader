@@ -3,7 +3,6 @@ import { Notice } from "./components/Notice";
 import type { NoticeState } from "./components/Notice";
 import { Reader } from "./components/Reader";
 import { SettingsPage } from "./components/SettingsPage";
-import { Sidebar } from "./components/Sidebar";
 import { Icon } from "./components/Icon";
 import { useNow } from "./hooks/use-now";
 import { useVerseAudio } from "./hooks/use-verse-audio";
@@ -74,10 +73,7 @@ export function App() {
 	const [state, dispatch] = useReducer(reducer, initial.state);
 	const [notice, setNotice] = useState<NoticeState | null>(initial.notice);
 	const [activePage, setActivePage] = useState<Page>("reader");
-	const [menuOpen, setMenuOpen] = useState(false);
 	const [minimalOpen, setMinimalOpen] = useState(false);
-	const [query, setQuery] = useState("");
-	const [mobile, setMobile] = useState(() => matchMedia("(max-width: 760px)").matches);
 	const [translation, setTranslation] = useState<Verse[][] | "loading" | "error">("loading");
 	const [loadAttempt, setLoadAttempt] = useState(0);
 
@@ -88,7 +84,6 @@ export function App() {
 	const latestRef = useRef({
 		state: initial.state,
 		translation: null as Verse[][] | null,
-		menuOpen: false,
 		minimalOpen: false,
 		activePage: "reader" as Page,
 	});
@@ -97,7 +92,6 @@ export function App() {
 	latestRef.current = {
 		state,
 		translation: Array.isArray(translation) ? translation : null,
-		menuOpen,
 		minimalOpen,
 		activePage,
 	};
@@ -263,7 +257,6 @@ export function App() {
 			const position = parseHash(globalThis.location.hash, chapters);
 			if (position) {
 				setActivePage("reader");
-				setMenuOpen(false);
 				goTo(position, "top");
 			} else {
 				notify("That verse link isn't valid. Choose a chapter or verse to continue.");
@@ -287,13 +280,6 @@ export function App() {
 		if (!latestRef.current.state.readingData.settings.shortcutsSeen) updateSetting("shortcutsSeen", true);
 	}, [updateSetting]);
 
-	const closeMenu = useCallback(() => setMenuOpen(false), []);
-
-	const openMenu = useCallback(() => {
-		setMenuOpen(true);
-		document.getElementById("chapter-search")?.focus();
-	}, []);
-
 	const showPage = useCallback((page: Page) => {
 		setActivePage(page);
 		setMinimalOpen(false);
@@ -304,33 +290,25 @@ export function App() {
 	}, [activePage]);
 
 	// Keyboard shortcuts for reading: arrows and space move between ayahs,
-	// escape opens the reading menu, and "/" focuses the chapter search.
+	// and escape opens the reading menu.
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			const target = event.target as HTMLElement;
 			const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable;
 			const current = latestRef.current;
-			const sidebarOpen = current.menuOpen;
-			if (current.activePage === "reader" && (event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !sidebarOpen) {
+			if (current.activePage === "reader" && (event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.ctrlKey && !event.metaKey && !event.altKey && !typing) {
 				event.preventDefault();
 				markShortcutsSeen();
 				moveAyah(event.key === "ArrowRight" ? 1 : -1);
 			}
-			if (current.activePage === "reader" && (event.key === " " || event.code === "Space") && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !["BUTTON", "A"].includes(target.tagName) && !sidebarOpen) {
+			if (current.activePage === "reader" && (event.key === " " || event.code === "Space") && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !["BUTTON", "A"].includes(target.tagName)) {
 				event.preventDefault();
 				markShortcutsSeen();
 				moveAyah(1);
 			}
 			if (event.key === "Escape") {
-				if (sidebarOpen) {
-					closeMenu();
-					document.getElementById("open-menu")?.focus();
-					return;
-				}
-				if (event.target instanceof HTMLInputElement && event.target.value) {
-					setQuery("");
-					return;
-				}
+				// Escape belongs to a field being filled in, such as a prayer time.
+				if (event.target instanceof HTMLInputElement && event.target.value) return;
 				if (!current.minimalOpen) {
 					setMinimalOpen(true);
 					window.setTimeout(() => document.querySelector<HTMLButtonElement>("#minimal-menu button:not([hidden])")?.focus());
@@ -338,26 +316,10 @@ export function App() {
 					setMinimalOpen(false);
 				}
 			}
-			if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) {
-				event.preventDefault();
-				if (matchMedia("(max-width: 760px)").matches) document.getElementById("open-menu")?.click();
-				else document.getElementById("chapter-search")?.focus();
-			}
 		};
 		document.addEventListener("keydown", onKeyDown);
 		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [closeMenu, markShortcutsSeen, moveAyah]);
-
-	// The drawer collapses on phones; closing it returns the page to normal.
-	useEffect(() => {
-		const mediaQuery = matchMedia("(max-width: 760px)");
-		const onChange = () => {
-			setMobile(mediaQuery.matches);
-			setMenuOpen(false);
-		};
-		mediaQuery.addEventListener("change", onChange);
-		return () => mediaQuery.removeEventListener("change", onChange);
-	}, []);
+	}, [markShortcutsSeen, moveAyah]);
 
 	/**
 	 * Keeps the countdown to the next prayer moment up to date.
@@ -454,12 +416,6 @@ export function App() {
 		schedulePrayerReminder();
 	}, [schedulePrayerReminder, updateSetting]);
 
-	const onSelectChapter = useCallback((chapterId: number) => {
-		setActivePage("reader");
-		goTo({ chapter: chapterId, verse: 1 }, "top");
-		closeMenu();
-	}, [closeMenu, goTo]);
-
 	const today = getTodayStats(state.readingData);
 	const verses = Array.isArray(translation) ? translation[state.position.chapter - 1] ?? null : null;
 
@@ -467,92 +423,63 @@ export function App() {
 		<>
 			<a className="skip-link" href="#main">Skip to reading</a>
 			<Notice notice={notice} />
-			<div id="sidebar-backdrop" className="sidebar-backdrop" hidden={!menuOpen} onClick={closeMenu} />
-			<Sidebar
-				open={menuOpen}
-				mobile={mobile}
-				query={query}
-				selectedChapter={state.position.chapter}
-				onQueryChange={setQuery}
-				onSelectChapter={onSelectChapter}
-				onClose={() => {
-					closeMenu();
-					document.getElementById("open-menu")?.focus();
-				}}
-			/>
-			<div className="workspace" inert={mobile && menuOpen}>
-				<header className="topbar">
-					<div className="topbar-left">
-						<button
-							id="open-menu"
-							type="button"
-							className="icon-button open-menu"
-							aria-label="Open chapters"
-							aria-controls="sidebar"
-							aria-expanded={menuOpen}
-							onClick={openMenu}
-						>
-							<Icon name="menu" />
-						</button>
-						<span className="topbar-label">A SPACE FOR REFLECTION</span>
-					</div>
-					<nav id="app-navigation" className="app-navigation" aria-label="Reader pages">
-						<button type="button" onClick={() => showPage("reader")} aria-current={activePage === "reader" ? "page" : undefined}>Read</button>
-						<button type="button" onClick={() => showPage("settings")} aria-current={activePage === "settings" ? "page" : undefined}>Settings</button>
-					</nav>
-					<div className="topbar-right">
-						<button
-							id="theme-toggle"
-							type="button"
-							className="icon-button theme-toggle"
-							aria-label={state.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-							onClick={() => dispatch({ type: "theme/toggle" })}
-						>
-							<Icon name={state.theme === "dark" ? "sun" : "moon"} />
-						</button>
-					</div>
-				</header>
-				<main id="main" tabIndex={-1}>
-					<div id="reader-page" className="app-page" hidden={activePage !== "reader"}>
-						<Reader
-							position={state.position}
-							verses={verses}
-							loading={translation === "loading"}
-							loadError={translation === "error"}
-							today={today}
-							countdown={countdown}
-							shortcutsSeen={state.readingData.settings.shortcutsSeen}
-							fontSize={state.fontSize}
-							onFontSizeAdjust={delta => dispatch({ type: "font-size/adjust", delta })}
-							onMove={moveAyah}
-							onRetry={() => setLoadAttempt(attempt => attempt + 1)}
-							audioStatus={audioStatus}
-							spokenWord={spokenWord}
-							words={ayahWords}
-							recitedWord={recitedWord}
-							stage={stage && stage.position.chapter === state.position.chapter && stage.position.verse === state.position.verse ? stage.stage : null}
-							onToggleAudio={(verse, source) => {
-								const position = { chapter: verse.chapter, verse: verse.verse };
-								setStage({ position, stage: source === "translation" ? "translation" : "arabic" });
-								toggleAudio(position, source);
-							}}
-						/>
-					</div>
-					<div hidden={activePage !== "settings"}>
-						<SettingsPage
-							schedule={schedule}
-							remindersEnabled={state.readingData.settings.remindersEnabled}
-							onPrayerTimeChange={onPrayerTimeChange}
-							onRemindersChange={onRemindersChange}
-						/>
-					</div>
-				</main>
-				<div id="minimal-menu" className="minimal-menu" hidden={!minimalOpen} role="dialog" aria-label="Reading menu">
-					<button type="button" onClick={() => showPage("reader")}>Return to reading</button>
-					<button type="button" onClick={() => showPage("settings")}>Settings</button>
+			<header className="topbar">
+				<nav id="app-navigation" className="app-navigation" aria-label="Reader pages">
+					<button type="button" onClick={() => showPage("reader")} aria-current={activePage === "reader" ? "page" : undefined}>Read</button>
+					<button type="button" onClick={() => showPage("settings")} aria-current={activePage === "settings" ? "page" : undefined}>Settings</button>
+				</nav>
+				<div className="topbar-right">
+					<button
+						id="theme-toggle"
+						type="button"
+						className="icon-button theme-toggle"
+						aria-label={state.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+						onClick={() => dispatch({ type: "theme/toggle" })}
+					>
+						<Icon name={state.theme === "dark" ? "sun" : "moon"} />
+					</button>
 				</div>
-				<audio id="verse-audio" preload="none" hidden ref={audioRef} />
+			</header>
+			<main id="main" tabIndex={-1}>
+				<div id="reader-page" className="app-page" hidden={activePage !== "reader"}>
+					<Reader
+						position={state.position}
+						verses={verses}
+						loading={translation === "loading"}
+						loadError={translation === "error"}
+						today={today}
+						countdown={countdown}
+						shortcutsSeen={state.readingData.settings.shortcutsSeen}
+						fontSize={state.fontSize}
+						onFontSizeAdjust={delta => dispatch({ type: "font-size/adjust", delta })}
+						onMove={moveAyah}
+						onRetry={() => setLoadAttempt(attempt => attempt + 1)}
+						audioStatus={audioStatus}
+						spokenWord={spokenWord}
+						words={ayahWords}
+						recitedWord={recitedWord}
+						stage={stage && stage.position.chapter === state.position.chapter && stage.position.verse === state.position.verse ? stage.stage : null}
+						onToggleAudio={(verse, source) => {
+							const position = { chapter: verse.chapter, verse: verse.verse };
+							setStage({ position, stage: source === "translation" ? "translation" : "arabic" });
+							toggleAudio(position, source);
+						}}
+					/>
+				</div>
+				<div hidden={activePage !== "settings"}>
+					<SettingsPage
+						schedule={schedule}
+						remindersEnabled={state.readingData.settings.remindersEnabled}
+						onPrayerTimeChange={onPrayerTimeChange}
+						onRemindersChange={onRemindersChange}
+					/>
+				</div>
+			</main>
+			<div id="minimal-menu" className="minimal-menu" hidden={!minimalOpen} role="dialog" aria-label="Reading menu">
+				<button type="button" onClick={() => showPage("reader")}>Return to reading</button>
+				<button type="button" onClick={() => showPage("settings")}>Settings</button>
 			</div>
+			<audio id="verse-audio" preload="none" hidden ref={audioRef} />
 		</>
 	);
 }

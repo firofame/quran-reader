@@ -10,7 +10,6 @@ import {
 	findAyah,
 	getVerseMetadata,
 	loadState,
-	matchesChapter,
 	parseHash,
 	parseTranslation,
 	reduceReaderState,
@@ -315,17 +314,6 @@ describe("navigation", () => {
 
 		// Past the last ayah of the chapter there is nothing left to open.
 		expect(findAyah(verses, 4)!.verse).toBe(1);
-	});
-});
-
-describe("chapter search", () => {
-	it("supports names, punctuation, meaning, and numbers", () => {
-		expect(matchesChapter(chapters[0], "al faatiha".replace(" ", "-"))).toBeTruthy();
-		expect(matchesChapter(chapters[0], "opening")).toBeTruthy();
-		expect(matchesChapter(chapters[0], "الفاتحة")).toBeFalsy();
-		expect(matchesChapter(chapters[111], "112")).toBeTruthy();
-		expect(matchesChapter(chapters[5], "al anaam".replace(" ", "-"))).toBeTruthy();
-		expect(matchesChapter(chapters[0], "unmatched")).toBeFalsy();
 	});
 });
 

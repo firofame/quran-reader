@@ -174,10 +174,6 @@ export function parseHash(hash: string, chapters: readonly Chapter[]): Position 
 	return validPosition(position, chapters) ? position : null;
 }
 
-export function normalizeSearch(text: string): string {
-	return text.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/['’\-]/g, "");
-}
-
 export function findAyah(verses: readonly Verse[], verseNumber: number): Verse | null {
 	return verses.find(verse => verse.verse === verseNumber) ?? verses[0] ?? null;
 }
@@ -192,11 +188,6 @@ export function adjacentPosition(position: Position, direction: number, chapters
 	}
 	const next = chapters[position.chapter + direction - 1];
 	return next ? { chapter: next.id, verse: direction === 1 ? 1 : next.verses } : null;
-}
-
-export function matchesChapter(chapter: Chapter, query: string): boolean {
-	const haystack = `${chapter.id} ${chapter.name} ${chapter.meaning}`;
-	return normalizeSearch(haystack).includes(normalizeSearch(query.trim()));
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

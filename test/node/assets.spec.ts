@@ -45,10 +45,10 @@ describe("published assets", () => {
 });
 
 describe("secrets", () => {
-	it("keeps the ElevenLabs key and API out of the browser code", async () => {
+	it("keeps the Inworld key and API out of the browser code", async () => {
 		const sources = await collectSources();
-		expect(sources).not.toMatch(/elevenlabs\.io/);
-		expect(sources).not.toMatch(/ELEVENLABS_API_KEY/);
+		expect(sources).not.toMatch(/inworld\.ai/);
+		expect(sources).not.toMatch(/INWORLD_API_KEY/);
 	});
 });
 

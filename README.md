@@ -37,7 +37,8 @@ npm run dev
 
 Vite serves the reader and the Worker at `http://localhost:5173`. The Worker
 runs locally without a Cloudflare account; reading the translation aloud also
-needs `ELEVENLABS_API_KEY` in `.env`.
+needs `INWORLD_API_KEY` in `.env`: the Base64 "Basic" credentials of an API
+key from the Inworld Portal.
 
 | Command | What it does |
 | --- | --- |
@@ -103,6 +104,9 @@ visible.
   convention referenced in the improvement brief.
 - Translation: English Hilali & Khan. The file and its attribution are
   supplied by the project and are not modified.
+- Translation read aloud: Inworld TTS-2, voice Winston. Square brackets are
+  read as parentheses, because TTS-2 treats bracketed text as instructions and
+  would leave those glosses unspoken.
 - Recitation: Mishary Rashid Alafasy, one file per ayah, streamed from
   Quran.com's CDN (`verses.quran.com`). These are the files Quran.com's word
   timings were measured on, so the word highlight follows the recitation.
@@ -127,8 +131,9 @@ The project is a single Cloudflare Worker. Vite builds the React reader in
 [`src/`](src) and serves it, with [`public/`](public), as Workers Static
 Assets. [`worker/index.ts`](worker/index.ts) answers `/health`, the
 translation reading under `/api/speech/`, and a JSON 404 for anything else.
-The Worker's only secret is `ELEVENLABS_API_KEY`, and ElevenLabs is the only
+The Worker's only secret is `INWORLD_API_KEY`, and Inworld TTS-2 is the only
 service it calls; each reading is cached at the edge so an ayah is paid for once.
+The voice, model and speed are set in [`worker/pacing.ts`](worker/pacing.ts).
 
 In `src/lib/`:
 
@@ -161,7 +166,8 @@ Merging to `main` runs [the deploy workflow](.github/workflows/deploy.yml): it
 validates the revision, runs `npm run deploy`, and checks `/health` on
 production. The `CLOUDFLARE_API_TOKEN` repository secret authorizes the deploy.
 Production reuses the existing `quran` Worker, so the reader stays on the same
-hostname.
+hostname. Reading aloud needs the `INWORLD_API_KEY` secret on that Worker,
+set once with `npx wrangler secret put INWORLD_API_KEY`.
 
 ## Sources
 

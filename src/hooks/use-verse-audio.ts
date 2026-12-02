@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TRANSLATION_PLAYBACK_RATE, translationErrorMessage, translationSpeechUrl } from "../lib/audio";
+import { translationErrorMessage, translationSpeechUrl } from "../lib/audio";
 import { recitationUrl } from "../lib/word-by-word";
 import type { Position } from "../lib/reader";
 
@@ -65,11 +65,6 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 		const request = ++requestRef.current;
 		applyStatus({ position, source, state: "loading" });
 		audio.src = source === "translation" ? translationSpeechUrl(position) : recitationUrl(position);
-		// The translation is played slower, so each phrase has time to settle.
-		const rate = source === "translation" ? TRANSLATION_PLAYBACK_RATE : 1;
-		audio.defaultPlaybackRate = rate;
-		audio.playbackRate = rate;
-		audio.preservesPitch = true;
 		audio.currentTime = 0;
 		audio.onended = () => finish(request, true);
 		audio.onerror = () => finish(request, false);

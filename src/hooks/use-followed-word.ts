@@ -12,12 +12,17 @@ type WordTimes = readonly (readonly [number, number])[];
  * position every frame while it plays; null without times.
  */
 function useWordAt(audioRef: RefObject<HTMLAudioElement | null>, times: WordTimes | null, playing: boolean): number | null {
-	const [word, setWord] = useState<number | null>(null);
+	// The word is kept with the times it indexes, so a word from the previous
+	// ayah is never read against the next ayah's times.
+	const [heard, setHeard] = useState<{ times: WordTimes; word: number | null } | null>(null);
 	useEffect(() => {
 		const audio = audioRef.current;
 		if (!audio || !times) return;
 		let frame = 0;
-		const update = () => setWord(wordAt(times, audio.currentTime));
+		const update = () => {
+			const word = wordAt(times, audio.currentTime);
+			setHeard(heard => (heard?.times === times && heard.word === word ? heard : { times, word }));
+		};
 		update();
 		if (!playing) return;
 		const tick = () => {
@@ -27,7 +32,7 @@ function useWordAt(audioRef: RefObject<HTMLAudioElement | null>, times: WordTime
 		frame = requestAnimationFrame(tick);
 		return () => cancelAnimationFrame(frame);
 	}, [audioRef, times, playing]);
-	return times ? word : null;
+	return times && heard?.times === times ? heard.word : null;
 }
 
 function playingKey(status: VerseAudioStatus | null, source: VerseAudioSource): string | null {

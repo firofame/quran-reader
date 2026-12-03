@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChapterHeading } from "./ChapterHeading";
 import { DailyPanel } from "./DailyPanel";
 import { VerseCard } from "./VerseCard";
@@ -31,9 +32,11 @@ interface ReaderProps {
 	recitedWord: number | null;
 	/** Which part of the current ayah is shown while it is read; null shows both. */
 	stage: ReadingStage | null;
+	/** Page controls shown at the end of the chapter heading. */
+	actions?: ReactNode;
 }
 
-export function Reader({ position, verses, loading, loadError, today, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage }: ReaderProps) {
+export function Reader({ position, verses, loading, loadError, today, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage, actions }: ReaderProps) {
 	const chapter = chapters[position.chapter - 1];
 	const ayah = verses ? findAyah(verses, position.verse) : null;
 	const currentRuku = findRuku(position, rukus);
@@ -69,7 +72,7 @@ export function Reader({ position, verses, loading, loadError, today, countdown,
 	return (
 		<section className="reader" aria-label="Quran translation">
 			<div className="reader-header">
-				<ChapterHeading chapter={chapter} ayah={ayah} />
+				<ChapterHeading chapter={chapter} ayah={ayah} actions={actions} />
 			</div>
 			<DailyPanel today={today} countdown={countdown} rukuProgress={rukuProgress} />
 			<div id="ayah-status" className="sr-only" role="status" hidden={!ayah}>

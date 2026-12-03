@@ -423,23 +423,6 @@ export function App() {
 		<>
 			<a className="skip-link" href="#main">Skip to reading</a>
 			<Notice notice={notice} />
-			<header className="topbar">
-				<nav id="app-navigation" className="app-navigation" aria-label="Reader pages">
-					<button type="button" onClick={() => showPage("reader")} aria-current={activePage === "reader" ? "page" : undefined}>Read</button>
-					<button type="button" onClick={() => showPage("settings")} aria-current={activePage === "settings" ? "page" : undefined}>Settings</button>
-				</nav>
-				<div className="topbar-right">
-					<button
-						id="theme-toggle"
-						type="button"
-						className="icon-button theme-toggle"
-						aria-label={state.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-						onClick={() => dispatch({ type: "theme/toggle" })}
-					>
-						<Icon name={state.theme === "dark" ? "sun" : "moon"} />
-					</button>
-				</div>
-			</header>
 			<main id="main" tabIndex={-1}>
 				<div id="reader-page" className="app-page" hidden={activePage !== "reader"}>
 					<Reader
@@ -459,6 +442,20 @@ export function App() {
 						words={ayahWords}
 						recitedWord={recitedWord}
 						stage={stage && stage.position.chapter === state.position.chapter && stage.position.verse === state.position.verse ? stage.stage : null}
+						actions={<>
+							<button
+								id="theme-toggle"
+								type="button"
+								className="icon-button theme-toggle"
+								aria-label={state.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+								onClick={() => dispatch({ type: "theme/toggle" })}
+							>
+								<Icon name={state.theme === "dark" ? "sun" : "moon"} />
+							</button>
+							<button type="button" className="icon-button theme-toggle" aria-label="Settings" onClick={() => showPage("settings")}>
+								<Icon name="settings" />
+							</button>
+						</>}
 						onToggleAudio={(verse, source) => {
 							const position = { chapter: verse.chapter, verse: verse.verse };
 							setStage({ position, stage: source === "translation" ? "translation" : "arabic" });
@@ -472,6 +469,7 @@ export function App() {
 						remindersEnabled={state.readingData.settings.remindersEnabled}
 						onPrayerTimeChange={onPrayerTimeChange}
 						onRemindersChange={onRemindersChange}
+						onBack={() => showPage("reader")}
 					/>
 				</div>
 			</main>

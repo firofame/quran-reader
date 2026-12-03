@@ -40,7 +40,7 @@ function metadataItems(metadata: VerseMetadata): ReactNode[] {
 	return items;
 }
 
-export function ChapterHeading({ chapter, ayah }: { chapter: { id: number; name: string; meaning: string; verses: number; origin: string }; ayah: Verse | null }) {
+export function ChapterHeading({ chapter, ayah, actions }: { chapter: { id: number; name: string; meaning: string; verses: number; origin: string }; ayah: Verse | null; actions?: ReactNode }) {
 	const metadata = ayah ? getVerseMetadata({ chapter: ayah.chapter, verse: ayah.verse }, QuranData) : null;
 	const items = metadata ? metadataItems(metadata) : [];
 	return (
@@ -56,6 +56,7 @@ export function ChapterHeading({ chapter, ayah }: { chapter: { id: number; name:
 					</span>
 				</p>
 			</div>
+			{actions && <div className="chapter-heading-actions">{actions}</div>}
 		</div>
 	);
 }

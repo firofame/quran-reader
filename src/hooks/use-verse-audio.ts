@@ -23,9 +23,9 @@ type RecitationLabel = "play" | "pause" | "loading";
  * How loud each source plays. The recitation is mastered about 9 dB louder
  * than the translation reading (about -17 against -26 LUFS). Matching that
  * exactly (0.35) made the recitation sound quieter than the reading, so it is
- * turned down by 6 dB instead: 10^(-6/20) is about 0.5.
+ * turned down by about 4.4 dB instead, chosen by ear: 10^(-4.4/20) is about 0.6.
  */
-export const SOURCE_GAIN: Record<VerseAudioSource, number> = { recitation: 0.5, translation: 1 };
+export const SOURCE_GAIN: Record<VerseAudioSource, number> = { recitation: 0.6, translation: 1 };
 
 /**
  * Plays one ayah: the recitation from the Quran.com CDN, or the English

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { PRAYERS } from "../lib/reading-data";
 import type { PrayerId, PrayerTimes, ScheduledPrayer } from "../lib/reading-data";
 
@@ -6,11 +7,16 @@ interface SettingsPageProps {
 	remindersEnabled: boolean;
 	onPrayerTimeChange: (prayerId: PrayerId, field: keyof PrayerTimes, time: string) => void;
 	onRemindersChange: (enabled: boolean) => void;
+	onBack: () => void;
 }
 
-export function SettingsPage({ schedule, remindersEnabled, onPrayerTimeChange, onRemindersChange }: SettingsPageProps) {
+export function SettingsPage({ schedule, remindersEnabled, onPrayerTimeChange, onRemindersChange, onBack }: SettingsPageProps) {
 	return (
 		<section id="settings-page" className="secondary-page">
+			<button type="button" className="back-button" onClick={onBack}>
+				<Icon name="left" />
+				Back to reading
+			</button>
 			<header className="page-heading">
 				<span className="eyebrow">MAKE IT YOURS</span>
 				<h1>Settings</h1>

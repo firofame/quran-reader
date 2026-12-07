@@ -105,11 +105,11 @@ describe("prayer times", () => {
 	it("lists the five daily prayers with their adhan and iqama times", () => {
 		expect(PRAYERS.map(prayer => prayer.name)).toEqual(["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]);
 		expect(DEFAULT_PRAYER_TIMES).toEqual({
-			fajr: { adhan: "05:04", iqama: "05:49" },
-			dhuhr: { adhan: "12:17", iqama: "13:15" },
-			asr: { adhan: "15:37", iqama: "17:00" },
-			maghrib: { adhan: "18:06", iqama: "18:09" },
-			isha: { adhan: "19:26", iqama: "19:41" },
+			fajr: { adhan: "05:05", iqama: "05:50" },
+			dhuhr: { adhan: "12:18", iqama: "13:15" },
+			asr: { adhan: "15:39", iqama: "17:00" },
+			maghrib: { adhan: "18:07", iqama: "18:10" },
+			isha: { adhan: "19:27", iqama: "19:42" },
 		});
 		expect(timesOf(createDefaultReadingData())).toEqual(DEFAULT_PRAYER_TIMES);
 	});
@@ -147,6 +147,7 @@ describe("prayer times", () => {
 			{ fajr: { adhan: "05:00", iqama: "05:45" }, dhuhr: { adhan: "12:12", iqama: "12:27" }, asr: { adhan: "15:34", iqama: "17:00" }, maghrib: { adhan: "18:03", iqama: "18:06" }, isha: { adhan: "19:23", iqama: "19:38" } },
 			{ fajr: { adhan: "05:02", iqama: "05:47" }, dhuhr: { adhan: "12:13", iqama: "13:15" }, asr: { adhan: "15:35", iqama: "17:00" }, maghrib: { adhan: "18:04", iqama: "18:07" }, isha: { adhan: "19:24", iqama: "19:39" } },
 			{ fajr: { adhan: "05:02", iqama: "05:47" }, dhuhr: { adhan: "12:14", iqama: "13:15" }, asr: { adhan: "15:36", iqama: "17:00" }, maghrib: { adhan: "18:05", iqama: "18:08" }, isha: { adhan: "19:25", iqama: "19:40" } },
+			{ fajr: { adhan: "05:04", iqama: "05:49" }, dhuhr: { adhan: "12:17", iqama: "13:15" }, asr: { adhan: "15:37", iqama: "17:00" }, maghrib: { adhan: "18:06", iqama: "18:09" }, isha: { adhan: "19:26", iqama: "19:41" } },
 			DEFAULT_PRAYER_TIMES,
 		]) {
 			expect(timesOf(legacy(times))).toEqual(DEFAULT_PRAYER_TIMES);
@@ -157,7 +158,7 @@ describe("prayer times", () => {
 		const reading = createDefaultReadingData();
 		const schedule = getPrayerSchedule(reading);
 		expect(schedule.map(prayer => prayer.id)).toEqual(["fajr", "dhuhr", "asr", "maghrib", "isha"]);
-		expect(schedule[0]).toEqual({ id: "fajr", name: "Fajr", adhan: "05:04", iqama: "05:49" });
+		expect(schedule[0]).toEqual({ id: "fajr", name: "Fajr", adhan: "05:05", iqama: "05:50" });
 
 		const moved = {
 			...reading,
@@ -173,14 +174,14 @@ describe("prayer times", () => {
 		expect(next?.kind).toBe("adhan");
 		expect(next?.name).toBe("Fajr");
 		expect(new Date(next!.at).getHours()).toBe(5);
-		expect(new Date(next!.at).getMinutes()).toBe(4);
+		expect(new Date(next!.at).getMinutes()).toBe(5);
 
 		// Between the adhan and the iqama the countdown waits for the iqama.
-		const between = getNextPrayerMoment(prayers, new Date(2026, 10, 12, 5, 4));
+		const between = getNextPrayerMoment(prayers, new Date(2026, 10, 12, 5, 5));
 		expect(between?.kind).toBe("iqama");
 		expect(between?.name).toBe("Fajr");
 		expect(new Date(between!.at).getHours()).toBe(5);
-		expect(new Date(between!.at).getMinutes()).toBe(49);
+		expect(new Date(between!.at).getMinutes()).toBe(50);
 
 		// A moment that has passed waits for the next day.
 		const passed = getNextPrayerMoment(prayers, new Date(2026, 10, 12, 23, 0));
@@ -191,9 +192,9 @@ describe("prayer times", () => {
 	it("reminds once before the iqama and once after the prayer", () => {
 		const prayers = getPrayerSchedule(createDefaultReadingData());
 		const masjid = getNextPrayerReminder(prayers, new Date(2026, 10, 12, 4, 0));
-		expect(masjid).toMatchObject({ id: "fajr", kind: "iqama", minutesBefore: 5, at: new Date(2026, 10, 12, 5, 44).getTime() });
+		expect(masjid).toMatchObject({ id: "fajr", kind: "iqama", minutesBefore: 5, at: new Date(2026, 10, 12, 5, 45).getTime() });
 		const ruku = getNextPrayerReminder(prayers, new Date(masjid!.at));
-		expect(ruku).toMatchObject({ id: "fajr", kind: "ruku", at: new Date(2026, 10, 12, 6, 4).getTime() });
+		expect(ruku).toMatchObject({ id: "fajr", kind: "ruku", at: new Date(2026, 10, 12, 6, 5).getTime() });
 		expect(getNextPrayerReminder(prayers, new Date(ruku!.at))).toMatchObject({ id: "dhuhr", kind: "iqama" });
 	});
 
@@ -208,8 +209,8 @@ describe("prayer times", () => {
 		expect(getRukuDue(reading, new Date(2026, 10, 12, 13, 29))?.id).toBe("fajr");
 		expect(getRukuDue(reading, new Date(2026, 10, 12, 13, 30))?.id).toBe("dhuhr");
 		// Isha stays due past midnight, until Fajr takes its place.
-		expect(getRukuDue(reading, new Date(2026, 10, 13, 6, 3))?.id).toBe("isha");
-		expect(getRukuDue(reading, new Date(2026, 10, 13, 6, 4))?.id).toBe("fajr");
+		expect(getRukuDue(reading, new Date(2026, 10, 13, 6, 4))?.id).toBe("isha");
+		expect(getRukuDue(reading, new Date(2026, 10, 13, 6, 5))?.id).toBe("fajr");
 	});
 
 	it("settles a due ruku with one finished since the prayer's adhan", () => {

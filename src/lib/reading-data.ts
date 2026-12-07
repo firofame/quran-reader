@@ -40,11 +40,11 @@ export interface PrayerMoment extends ScheduledPrayer {
  * Settings are saved, so a change here reaches every other time.
  */
 export const DEFAULT_PRAYER_TIMES: Record<PrayerId, PrayerTimes> = {
-	fajr: { adhan: "05:04", iqama: "05:49" },
-	dhuhr: { adhan: "12:17", iqama: "13:15" },
-	asr: { adhan: "15:37", iqama: "17:00" },
-	maghrib: { adhan: "18:06", iqama: "18:09" },
-	isha: { adhan: "19:26", iqama: "19:41" },
+	fajr: { adhan: "05:05", iqama: "05:50" },
+	dhuhr: { adhan: "12:18", iqama: "13:15" },
+	asr: { adhan: "15:39", iqama: "17:00" },
+	maghrib: { adhan: "18:07", iqama: "18:10" },
+	isha: { adhan: "19:27", iqama: "19:42" },
 };
 
 /** The times changed in Settings; every other time follows the defaults. */
@@ -110,7 +110,6 @@ function validTimestamp(value: unknown): value is number {
  * migrate data saved before version 12.
  */
 const SHIPPED_PRAYER_TIMES: Record<PrayerId, PrayerTimes>[] = [
-	DEFAULT_PRAYER_TIMES,
 	{
 		fajr: { adhan: "04:58", iqama: "05:43" },
 		dhuhr: { adhan: "12:11", iqama: "13:15" },

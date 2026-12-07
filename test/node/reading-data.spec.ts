@@ -147,11 +147,14 @@ describe("prayer times", () => {
 			{ fajr: { adhan: "05:00", iqama: "05:45" }, dhuhr: { adhan: "12:12", iqama: "12:27" }, asr: { adhan: "15:34", iqama: "17:00" }, maghrib: { adhan: "18:03", iqama: "18:06" }, isha: { adhan: "19:23", iqama: "19:38" } },
 			{ fajr: { adhan: "05:02", iqama: "05:47" }, dhuhr: { adhan: "12:13", iqama: "13:15" }, asr: { adhan: "15:35", iqama: "17:00" }, maghrib: { adhan: "18:04", iqama: "18:07" }, isha: { adhan: "19:24", iqama: "19:39" } },
 			{ fajr: { adhan: "05:02", iqama: "05:47" }, dhuhr: { adhan: "12:14", iqama: "13:15" }, asr: { adhan: "15:36", iqama: "17:00" }, maghrib: { adhan: "18:05", iqama: "18:08" }, isha: { adhan: "19:25", iqama: "19:40" } },
-			{ fajr: { adhan: "05:04", iqama: "05:49" }, dhuhr: { adhan: "12:17", iqama: "13:15" }, asr: { adhan: "15:37", iqama: "17:00" }, maghrib: { adhan: "18:06", iqama: "18:09" }, isha: { adhan: "19:26", iqama: "19:41" } },
-			DEFAULT_PRAYER_TIMES,
 		]) {
 			expect(timesOf(legacy(times))).toEqual(DEFAULT_PRAYER_TIMES);
 		}
+	});
+
+	it("keeps a time saved before version 12 that matches only a later default", () => {
+		const migrated = legacy({ fajr: { adhan: "05:04", iqama: "05:47" }, isha: { adhan: DEFAULT_PRAYER_TIMES.isha.adhan, iqama: "19:40" } });
+		expect(migrated.settings.prayerTimes).toEqual({ fajr: { adhan: "05:04" }, isha: { adhan: DEFAULT_PRAYER_TIMES.isha.adhan } });
 	});
 
 	it("orders the prayers by their adhan times for the day", () => {

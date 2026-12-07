@@ -110,7 +110,6 @@ function validTimestamp(value: unknown): value is number {
  * migrate data saved before version 12.
  */
 const SHIPPED_PRAYER_TIMES: Record<PrayerId, PrayerTimes>[] = [
-	DEFAULT_PRAYER_TIMES,
 	{
 		fajr: { adhan: "04:58", iqama: "05:43" },
 		dhuhr: { adhan: "12:11", iqama: "13:15" },
@@ -138,13 +137,6 @@ const SHIPPED_PRAYER_TIMES: Record<PrayerId, PrayerTimes>[] = [
 		asr: { adhan: "15:36", iqama: "17:00" },
 		maghrib: { adhan: "18:05", iqama: "18:08" },
 		isha: { adhan: "19:25", iqama: "19:40" },
-	},
-	{
-		fajr: { adhan: "05:04", iqama: "05:49" },
-		dhuhr: { adhan: "12:17", iqama: "13:15" },
-		asr: { adhan: "15:37", iqama: "17:00" },
-		maghrib: { adhan: "18:06", iqama: "18:09" },
-		isha: { adhan: "19:26", iqama: "19:41" },
 	},
 ];
 

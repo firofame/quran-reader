@@ -1,6 +1,7 @@
 import { normalizeReadingData } from "./reading-data";
 import type { ReadingData } from "./reading-data";
 import type { Marker, QuranMetadata, SuraRow } from "./quran-data";
+import { isObject } from "./util";
 
 /** The one translation: Hilali & Khan, in English. */
 export const TRANSLATION_FILE = "en.hilali.txt";
@@ -188,10 +189,6 @@ export function adjacentPosition(position: Position, direction: number, chapters
 	}
 	const next = chapters[position.chapter + direction - 1];
 	return next ? { chapter: next.id, verse: direction === 1 ? 1 : next.verses } : null;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export const MIN_FONT_SIZE = 17;

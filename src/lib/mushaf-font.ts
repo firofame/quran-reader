@@ -4,9 +4,10 @@
  * page's words as single glyphs.
  */
 
+import { cached } from "./util";
+
 const FONT_HOSTS = ["https://quran.com", "https://verses.quran.foundation"];
 
-const loaded = new Map<number, Promise<boolean>>();
 const ready = new Set<number>();
 
 export function mushafFontFamily(page: number): string {
@@ -17,36 +18,27 @@ export function mushafFontUrls(page: number): string[] {
 	return FONT_HOSTS.map(host => `${host}/fonts/quran/hafs/v2/woff2/p${page}.woff2`);
 }
 
-/** Resolves true once the page's font is ready, or false if no host could serve it. */
-export function loadMushafFont(page: number): Promise<boolean> {
-	const cached = loaded.get(page);
-	if (cached) return cached;
-	const request = (async () => {
-		if (typeof FontFace === "undefined" || typeof document === "undefined") return false;
-		for (const url of mushafFontUrls(page)) {
-			try {
-				const face = await new FontFace(mushafFontFamily(page), `url(${url}) format("woff2")`, { display: "block" }).load();
-				document.fonts.add(face);
-				ready.add(page);
-				return true;
-			} catch {
-				// Try the next host.
-			}
+/** Loads the page's font from the first host that can serve it; a page that failed is tried again on the next call. */
+const loadMushafFont = cached(async (page: number): Promise<void> => {
+	if (typeof FontFace === "undefined" || typeof document === "undefined") throw new Error("Fonts cannot be loaded here.");
+	for (const url of mushafFontUrls(page)) {
+		try {
+			document.fonts.add(await new FontFace(mushafFontFamily(page), `url(${url}) format("woff2")`, { display: "block" }).load());
+			ready.add(page);
+			return;
+		} catch {
+			// Try the next host.
 		}
-		return false;
-	})();
-	loaded.set(page, request);
-	// A page that failed is tried again on the next visit.
-	void request.then(ok => { if (!ok) loaded.delete(page); });
-	return request;
-}
+	}
+	throw new Error(`No host could serve the font for page ${page}.`);
+});
 
 /** Whether every one of these pages' fonts has already loaded. */
 export function mushafFontsReady(pages: readonly number[]): boolean {
 	return pages.every(page => ready.has(page));
 }
 
-export async function loadMushafFonts(pages: readonly number[]): Promise<boolean> {
-	const results = await Promise.all(pages.map(loadMushafFont));
-	return results.every(Boolean);
+/** Resolves true once every page's font is ready, or false if any could not be served. */
+export function loadMushafFonts(pages: readonly number[]): Promise<boolean> {
+	return Promise.all(pages.map(page => loadMushafFont(page))).then(() => true, () => false);
 }

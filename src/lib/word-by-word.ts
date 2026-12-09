@@ -1,4 +1,5 @@
 import type { Position } from "./reader";
+import { cached, positionKey } from "./util";
 
 /** Quran.com's public content API. */
 export const QURAN_API_BASE = "https://api.quran.com/api/v4";
@@ -121,22 +122,10 @@ export type WordsFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Loads and keeps each ayah's words for as long as the page is open. */
 export function createWordRepository(fetchWords: WordsFetch = (url, init) => globalThis.fetch(url, init)) {
-	const cache = new Map<string, Promise<AyahWords>>();
-
-	function load(position: Position): Promise<AyahWords> {
-		const key = `${position.chapter}:${position.verse}`;
-		const cached = cache.get(key);
-		if (cached) return cached;
-		const request = (async () => {
-			const response = await fetchWords(ayahWordsUrl(position));
-			if (!response.ok) throw new Error(`Word-by-word request failed (${response.status}).`);
-			return parseAyahWords(await response.json(), position);
-		})();
-		cache.set(key, request);
-		// A failed request is forgotten, so the next visit tries again.
-		request.catch(() => cache.delete(key));
-		return request;
-	}
-
+	const load = cached(async (position: Position): Promise<AyahWords> => {
+		const response = await fetchWords(ayahWordsUrl(position));
+		if (!response.ok) throw new Error(`Word-by-word request failed (${response.status}).`);
+		return parseAyahWords(await response.json(), position);
+	}, positionKey);
 	return { load };
 }

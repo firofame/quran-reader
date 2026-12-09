@@ -1,7 +1,6 @@
 import type { Chapter, Position } from "./reader";
 import type { QuranMetadata } from "./quran-data";
-
-export const READER_SCHEMA_VERSION = 12;
+import { isObject } from "./util";
 
 export type PrayerId = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
@@ -49,12 +48,6 @@ export const DEFAULT_PRAYER_TIMES: Record<PrayerId, PrayerTimes> = {
 /** The times changed in Settings; every other time follows the defaults. */
 export type PrayerOverrides = Partial<Record<PrayerId, Partial<PrayerTimes>>>;
 
-/** One ruku finished: which one, and when. */
-export interface RukuRead {
-	rukuId: number;
-	at: number;
-}
-
 export interface ReadingSettings {
 	prayerTimes: PrayerOverrides;
 	remindersEnabled: boolean;
@@ -62,9 +55,8 @@ export interface ReadingSettings {
 }
 
 export interface ReadingData {
-	version: number;
-	/** Recent rukus, enough for the prayer that is due. */
-	rukuReads: RukuRead[];
+	/** When the last ruku was finished, or null before the first. */
+	lastRukuAt: number | null;
 	/** The current run of days with at least one ruku, or null before the first. */
 	streak: ReadingStreak | null;
 	settings: ReadingSettings;
@@ -83,8 +75,6 @@ export interface Ruku {
 	end: Position;
 }
 
-/** Ruku reads older than this are dropped: nothing looks further back. */
-const KEEP_READS_MS = 7 * 24 * 60 * 60 * 1000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -109,110 +99,48 @@ function extendStreak(streak: ReadingStreak | null, day: string): ReadingStreak 
 	return gap === 1 ? { start: streak.start, last: day } : { start: day, last: day };
 }
 
-function cleanStreak(value: unknown, reads: readonly RukuRead[]): ReadingStreak | null {
-	if (isObject(value) && typeof value.start === "string" && typeof value.last === "string"
-		&& DAY_KEY.test(value.start) && DAY_KEY.test(value.last) && daysBetween(value.start, value.last) >= 0) {
-		return { start: value.start, last: value.last };
-	}
-	// Saved before streaks existed: rebuild what the recent reads show.
-	return [...reads].sort((a, b) => a.at - b.at).reduce<ReadingStreak | null>((streak, read) => extendStreak(streak, dayKey(new Date(read.at))), null);
-}
 export function createDefaultReadingData(): ReadingData {
 	return {
-		version: READER_SCHEMA_VERSION,
-		rukuReads: [],
+		lastRukuAt: null,
 		streak: null,
 		settings: { prayerTimes: {}, remindersEnabled: false, shortcutsSeen: false },
 	};
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-	return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
 function validTime(value: unknown): value is string {
 	return typeof value === "string" && TIME.test(value);
 }
 
-function validRukuId(value: unknown): value is number {
-	return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+function cleanStreak(value: unknown): ReadingStreak | null {
+	return isObject(value) && typeof value.start === "string" && typeof value.last === "string"
+		&& DAY_KEY.test(value.start) && DAY_KEY.test(value.last) && daysBetween(value.start, value.last) >= 0
+		? { start: value.start, last: value.last }
+		: null;
 }
 
-function validTimestamp(value: unknown): value is number {
-	return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
-/**
- * The default times shipped before version 12, which saved every time. A
- * time still equal to one of these was never changed by hand. Only used to
- * migrate data saved before version 12.
- */
-const SHIPPED_PRAYER_TIMES: Record<PrayerId, PrayerTimes>[] = [
-	{
-		fajr: { adhan: "04:58", iqama: "05:43" },
-		dhuhr: { adhan: "12:11", iqama: "13:15" },
-		asr: { adhan: "15:32", iqama: "17:00" },
-		maghrib: { adhan: "18:03", iqama: "18:06" },
-		isha: { adhan: "19:23", iqama: "20:30" },
-	},
-	{
-		fajr: { adhan: "05:00", iqama: "05:45" },
-		dhuhr: { adhan: "12:12", iqama: "12:27" },
-		asr: { adhan: "15:34", iqama: "17:00" },
-		maghrib: { adhan: "18:03", iqama: "18:06" },
-		isha: { adhan: "19:23", iqama: "19:38" },
-	},
-	{
-		fajr: { adhan: "05:02", iqama: "05:47" },
-		dhuhr: { adhan: "12:13", iqama: "13:15" },
-		asr: { adhan: "15:35", iqama: "17:00" },
-		maghrib: { adhan: "18:04", iqama: "18:07" },
-		isha: { adhan: "19:24", iqama: "19:39" },
-	},
-	{
-		fajr: { adhan: "05:02", iqama: "05:47" },
-		dhuhr: { adhan: "12:14", iqama: "13:15" },
-		asr: { adhan: "15:36", iqama: "17:00" },
-		maghrib: { adhan: "18:05", iqama: "18:08" },
-		isha: { adhan: "19:25", iqama: "19:40" },
-	},
-];
-
-function cleanOverrides(value: unknown, legacy: boolean): PrayerOverrides {
+function cleanOverrides(value: unknown): PrayerOverrides {
 	const overrides: PrayerOverrides = {};
 	if (!isObject(value)) return overrides;
 	for (const { id } of PRAYERS) {
 		const saved = value[id];
 		if (!isObject(saved)) continue;
 		for (const field of ["adhan", "iqama"] as const) {
-			const time = saved[field];
-			if (!validTime(time)) continue;
-			if (legacy && SHIPPED_PRAYER_TIMES.some(times => times[id][field] === time)) continue;
-			overrides[id] = { ...overrides[id], [field]: time };
+			if (validTime(saved[field])) overrides[id] = { ...overrides[id], [field]: saved[field] };
 		}
 	}
 	return overrides;
 }
 
-/** Validates saved reading data, and migrates what versions before 12 saved. */
-export function normalizeReadingData(raw: unknown, now = Date.now()): ReadingData {
+/** Validates saved reading data, falling back to the default of every field that is missing or invalid. */
+export function normalizeReadingData(raw: unknown): ReadingData {
 	if (!isObject(raw)) return createDefaultReadingData();
-	const legacy = raw.version !== READER_SCHEMA_VERSION;
 	const settings = isObject(raw.settings) ? raw.settings : {};
-	const saved = legacy ? raw.sessions : raw.rukuReads;
-	const rukuReads = (Array.isArray(saved) ? saved : []).flatMap(read => {
-		if (!isObject(read)) return [];
-		const at = legacy ? read.completedAt : read.at;
-		return validRukuId(read.rukuId) && validTimestamp(at) && at > now - KEEP_READS_MS
-			? [{ rukuId: read.rukuId, at }]
-			: [];
-	});
+	const { lastRukuAt } = raw;
 	return {
-		version: READER_SCHEMA_VERSION,
-		rukuReads,
-		streak: cleanStreak(raw.streak, rukuReads),
+		lastRukuAt: typeof lastRukuAt === "number" && Number.isSafeInteger(lastRukuAt) && lastRukuAt > 0 ? lastRukuAt : null,
+		streak: cleanStreak(raw.streak),
 		settings: {
-			prayerTimes: cleanOverrides(settings.prayerTimes, legacy),
+			prayerTimes: cleanOverrides(settings.prayerTimes),
 			remindersEnabled: Boolean(settings.remindersEnabled),
 			shortcutsSeen: Boolean(settings.shortcutsSeen),
 		},
@@ -296,8 +224,8 @@ export function getRukuDue(readingData: ReadingData, date = new Date()): Schedul
 		}
 	}
 	if (!latest) return null;
-	const { prayer, adhanAt } = latest;
-	return readingData.rukuReads.some(read => read.at >= adhanAt) ? null : prayer;
+	const { lastRukuAt } = readingData;
+	return lastRukuAt !== null && lastRukuAt >= latest.adhanAt ? null : latest.prayer;
 }
 
 /** Formats a remaining duration as a countdown, such as "38:12" or "2:15:00". */
@@ -326,13 +254,8 @@ export function getStreakStats(readingData: ReadingData, date = new Date()): Str
 	return { days: daysBetween(streak.start, streak.last) + 1, readToday: sinceLast === 0 };
 }
 
-export function recordRukuCompletion(readingData: ReadingData, ruku: Ruku, date = new Date()): ReadingData {
-	const now = date.getTime();
-	return {
-		...readingData,
-		rukuReads: [...readingData.rukuReads.filter(read => read.at > now - KEEP_READS_MS), { rukuId: ruku.id, at: now }],
-		streak: extendStreak(readingData.streak, dayKey(date)),
-	};
+export function recordRukuCompletion(readingData: ReadingData, date = new Date()): ReadingData {
+	return { ...readingData, lastRukuAt: date.getTime(), streak: extendStreak(readingData.streak, dayKey(date)) };
 }
 
 export function getRukuIndex(data: QuranMetadata, chapters: readonly Chapter[]): Ruku[] {

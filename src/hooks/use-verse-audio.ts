@@ -33,7 +33,13 @@ export const SOURCE_GAIN: Record<VerseAudioSource, number> = { recitation: 0.6, 
  * never talk over each other. Playback starts only after the direct user
  * action that called `play` or `toggle`.
  */
-export function useVerseAudio(onError: (message: string) => void, onFinished?: (position: Position, source: VerseAudioSource, ended: boolean) => void) {
+/**
+ * Called when a playback ends by itself: it played to the end, or it failed.
+ * Returns the source to play next for the same ayah once it played to the end, if any.
+ */
+export type VerseAudioFinished = (position: Position, source: VerseAudioSource, ended: boolean) => VerseAudioSource | null;
+
+export function useVerseAudio(onError: (message: string) => void, onFinished?: VerseAudioFinished) {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 	const onFinishedRef = useRef(onFinished);
 	useEffect(() => {
@@ -71,11 +77,11 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 	}, []);
 
 	/** Ends a reading by itself: it played to the end, or it failed. Stopping is not reported. */
-	const finish = useCallback((request: number, ended: boolean) => {
-		if (request !== requestRef.current) return;
+	const finish = useCallback((request: number, ended: boolean): VerseAudioSource | null => {
+		if (request !== requestRef.current) return null;
 		const finished = statusRef.current;
 		applyStatus(null);
-		if (finished) onFinishedRef.current?.(finished.position, finished.source, ended);
+		return finished ? onFinishedRef.current?.(finished.position, finished.source, ended) ?? null : null;
 	}, [applyStatus]);
 
 	const stop = useCallback(() => {
@@ -88,21 +94,13 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 		applyStatus(null);
 	}, [applyStatus]);
 
-	const play = useCallback((position: Position, source: VerseAudioSource) => {
-		const audio = audioRef.current;
-		if (!audio) return;
-		stop();
-		const request = ++requestRef.current;
+	/** Starts or resumes playback of what is loaded in the audio element. */
+	const start = useCallback((audio: HTMLAudioElement, request: number, position: Position, source: VerseAudioSource) => {
 		applyStatus({ position, source, state: "loading" });
 		setLoudness(audio, source);
-		audio.src = source === "translation" ? translationSpeechUrl(position) : recitationUrl(position);
-		audio.currentTime = 0;
-		audio.onended = () => finish(request, true);
-		audio.onerror = () => finish(request, false);
 		audio.play().then(() => {
-			if (request !== requestRef.current) return;
 			const active = statusRef.current;
-			if (sameAudio(active, position, source)) {
+			if (request === requestRef.current && sameAudio(active, position, source)) {
 				applyStatus({ ...active, state: "playing" });
 			}
 		}).catch(error => {
@@ -111,7 +109,22 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 			finish(request, false);
 			reportError(source, onError);
 		});
-	}, [applyStatus, finish, onError, setLoudness, stop]);
+	}, [applyStatus, finish, onError, setLoudness]);
+
+	const play = useCallback(function play(position: Position, source: VerseAudioSource) {
+		const audio = audioRef.current;
+		if (!audio) return;
+		stop();
+		const request = ++requestRef.current;
+		audio.src = source === "translation" ? translationSpeechUrl(position) : recitationUrl(position);
+		audio.currentTime = 0;
+		audio.onended = () => {
+			const next = finish(request, true);
+			if (next) play(position, next);
+		};
+		audio.onerror = () => finish(request, false);
+		start(audio, request, position, source);
+	}, [finish, start, stop]);
 
 	const toggle = useCallback((position: Position, source: VerseAudioSource = "recitation") => {
 		const audio = audioRef.current;
@@ -119,29 +132,13 @@ export function useVerseAudio(onError: (message: string) => void, onFinished?: (
 		const current = statusRef.current;
 		if (!sameAudio(current, position, source)) {
 			play(position, source);
-			return;
-		}
-		if (current.state !== "paused") {
+		} else if (current.state !== "paused") {
 			audio.pause();
 			applyStatus({ ...current, state: "paused" });
-			return;
+		} else {
+			start(audio, requestRef.current, position, source);
 		}
-		const request = requestRef.current;
-		applyStatus({ ...current, state: "loading" });
-		setLoudness(audio, source);
-		audio.play().then(() => {
-			if (request !== requestRef.current) return;
-			const active = statusRef.current;
-			if (sameAudio(active, position, source)) {
-				applyStatus({ ...active, state: "playing" });
-			}
-		}).catch(error => {
-			if (request !== requestRef.current) return;
-			console.warn(`Unable to resume the selected ${source}:`, error);
-			finish(request, false);
-			reportError(source, onError);
-		});
-	}, [applyStatus, finish, onError, play, setLoudness]);
+	}, [applyStatus, play, start]);
 
 	return { audioRef, status, play, toggle, stop };
 }

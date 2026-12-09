@@ -253,9 +253,6 @@ select option { background: var(--paper); color: var(--text); }
 .muted-copy { color: var(--muted); font-size: 10px; line-height: 1.6; }
 
 /* ─── Minimal menu ─────────────────────────────────────────────── */
-.minimal-menu { position: fixed; z-index: 100; top: 16px; right: 18px; display: flex; flex-direction: column; min-width: 200px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow-elevated); }
-.minimal-menu button { padding: 10px 12px; color: var(--text); font-size: 11px; text-align: left; border-radius: 6px; }
-.minimal-menu button:hover { background: var(--green-soft); color: var(--green); }
 
 /* ─── Responsive: tablet ───────────────────────────────────────── */
 @media (max-width: 1100px) {

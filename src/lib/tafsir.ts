@@ -1,5 +1,6 @@
 import { QURAN_API_BASE } from "./word-by-word";
 import type { Position } from "./reader";
+import { cached, isObject, positionKey } from "./util";
 
 /** Ibn Kathir (Abridged), in English, on Quran.com. */
 export const TAFSIR_ID = 169;
@@ -63,10 +64,10 @@ export function extractTafsirBlocks(html: string): TafsirBlock[] {
 }
 
 export function parseTafsir(body: unknown): Tafsir {
-	const tafsir = body && typeof body === "object" ? (body as { tafsir?: unknown }).tafsir : null;
-	if (!tafsir || typeof tafsir !== "object") throw new Error("The tafsir response is empty.");
-	const { text, verses } = tafsir as { text?: unknown; verses?: unknown };
-	const keys = verses && typeof verses === "object" ? Object.keys(verses) : [];
+	const tafsir = isObject(body) ? body.tafsir : null;
+	if (!isObject(tafsir)) throw new Error("The tafsir response is empty.");
+	const { text, verses } = tafsir;
+	const keys = isObject(verses) ? Object.keys(verses) : [];
 	return {
 		verses: keys.filter(key => /^\d+:\d+$/.test(key)),
 		blocks: typeof text === "string" ? extractTafsirBlocks(text) : [],
@@ -84,20 +85,10 @@ export function coveredAyahs(verses: readonly string[]): string | null {
 }
 
 export function createTafsirRepository(fetchTafsir: (url: string) => Promise<Response> = url => globalThis.fetch(url)) {
-	const cache = new Map<string, Promise<Tafsir>>();
-	return {
-		load(position: Position): Promise<Tafsir> {
-			const key = `${position.chapter}:${position.verse}`;
-			const cached = cache.get(key);
-			if (cached) return cached;
-			const request = (async () => {
-				const response = await fetchTafsir(tafsirUrl(position));
-				if (!response.ok) throw new Error(`Tafsir request failed (${response.status}).`);
-				return parseTafsir(await response.json());
-			})();
-			cache.set(key, request);
-			request.catch(() => cache.delete(key));
-			return request;
-		},
-	};
+	const load = cached(async (position: Position): Promise<Tafsir> => {
+		const response = await fetchTafsir(tafsirUrl(position));
+		if (!response.ok) throw new Error(`Tafsir request failed (${response.status}).`);
+		return parseTafsir(await response.json());
+	}, positionKey);
+	return { load };
 }

@@ -8,7 +8,7 @@ translation.
   order, revelation place, rukus, pages, manzils, hizb quarters, juzs, and
   sajdas.
 - Resume the saved ayah and see your reading streak. The position,
-  settings, the streak, and the rukus finished this week stay in this browser.
+  settings, the streak, and when you last finished a ruku stay in this browser.
 - Daily progress review, the five daily prayers with adjustable times, and
   optional browser reminders.
 - Each ayah's Arabic words are shown right to left in the King Fahad Complex
@@ -86,8 +86,7 @@ key from the Inworld Portal.
   storage. Nothing is sent to a server.
 - Reopening the app returns to the exact saved ayah. An explicit ayah link
   opens that ayah.
-- Press `Space` or `→` for the next ayah, `←` for the
-  previous one, and `Escape` for the small reading menu.
+- Press `Space` or `→` for the next ayah, and `←` for the previous one.
 
 Translations are loaded from the supplied local file and retained in memory
 while the page is open. The Arabic words, their meanings and the tafsir are

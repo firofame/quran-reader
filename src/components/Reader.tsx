@@ -111,7 +111,7 @@ export function Reader({ position, verses, loading, loadError, streak, countdown
 				{showNavigation && [renderPaginationButton(-1), renderPaginationButton(1)]}
 			</nav>
 			<p id="navigation-hint" className="navigation-hint" hidden={!showNavigation}>
-				Use <kbd>←</kbd> <kbd>→</kbd> to continue. <span id="shortcut-hint" hidden={shortcutsSeen}>Space next · <kbd>Esc</kbd> menu</span>
+				Use <kbd>←</kbd> <kbd>→</kbd> to continue. <span id="shortcut-hint" hidden={shortcutsSeen}>Space next</span>
 			</p>
 		</section>
 	);

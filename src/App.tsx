@@ -10,7 +10,6 @@ import { useRecitedWord, useSpokenWord } from "./hooks/use-followed-word";
 import { createWordRepository, mushafPages } from "./lib/word-by-word";
 import { loadMushafFonts } from "./lib/mushaf-font";
 import type { ReadingStage } from "./components/VerseCard";
-import type { VerseAudioSource } from "./hooks/use-verse-audio";
 import type { AyahWords } from "./lib/word-by-word";
 import {
 	findRuku,
@@ -24,7 +23,7 @@ import {
 	recordRukuCompletion,
 	setPrayerTime,
 } from "./lib/reading-data";
-import type { PrayerId, PrayerTimes, ReadingSettings, Ruku } from "./lib/reading-data";
+import type { PrayerId, PrayerTimes, ReadingSettings } from "./lib/reading-data";
 import { adjacentPosition, decodeState, loadState, parseHash, reduceReaderState, saveState } from "./lib/reader";
 import type { Position, ReaderAction, ReaderState, Verse } from "./lib/reader";
 import { createTranslationLoader } from "./lib/translation-repository";
@@ -56,7 +55,7 @@ function initializeReader(): Initialization {
 	// An explicit verse link opens its ayah; otherwise the saved ayah opens.
 	if (hashPosition) {
 		state = { ...state, position: hashPosition };
-	} else if (globalThis.location.hash && globalThis.location.hash !== "#main" && !hashPosition) {
+	} else if (globalThis.location.hash && globalThis.location.hash !== "#main") {
 		notice = { message: "That verse link isn't valid. Your last reading position has been opened.", persistent: false };
 	}
 	return { state, notice };
@@ -73,28 +72,17 @@ export function App() {
 	const [state, dispatch] = useReducer(reducer, initial.state);
 	const [notice, setNotice] = useState<NoticeState | null>(initial.notice);
 	const [activePage, setActivePage] = useState<Page>("reader");
-	const [minimalOpen, setMinimalOpen] = useState(false);
 	const [translation, setTranslation] = useState<Verse[][] | "loading" | "error">("loading");
 	const [loadAttempt, setLoadAttempt] = useState(0);
 
 	const storageFailedRef = useRef(false);
 	const noticeTimerRef = useRef<number | undefined>(undefined);
 	const reminderTimerRef = useRef<number | undefined>(undefined);
-	const scheduleRef = useRef<(() => void) | undefined>(undefined);
-	const latestRef = useRef({
-		state: initial.state,
-		translation: null as Verse[][] | null,
-		minimalOpen: false,
-		activePage: "reader" as Page,
-	});
 	// Render-time mirror so event handlers and timers always act on the
 	// latest committed values.
-	latestRef.current = {
-		state,
-		translation: Array.isArray(translation) ? translation : null,
-		minimalOpen,
-		activePage,
-	};
+	const latest = { state, translation: Array.isArray(translation) ? translation : null, activePage };
+	const latestRef = useRef(latest);
+	latestRef.current = latest;
 
 	const notify = useCallback((message: string, persistent = false) => {
 		let text = message;
@@ -115,24 +103,14 @@ export function App() {
 	// words and the recitation follows, so the Arabic is heard with its
 	// meaning already in mind.
 	const [stage, setStage] = useState<{ position: Position; stage: ReadingStage } | null>(null);
-	const playAudioRef = useRef<((position: Position, source: VerseAudioSource) => void) | null>(null);
-	const onAudioFinished = useCallback((position: Position, source: VerseAudioSource, ended: boolean) => {
-		if (source !== "translation") return;
+	const { audioRef, status: audioStatus, play: playAudio, toggle: toggleAudio, stop: stopAudio } = useVerseAudio(notify, (position, source, ended) => {
+		if (source !== "translation") return null;
 		const current = latestRef.current.state.position;
-		if (current.chapter !== position.chapter || current.verse !== position.verse) return;
-		if (!ended) {
-			// The reading failed, so show everything rather than hide the Arabic.
-			setStage(null);
-			return;
-		}
-		setStage({ position, stage: "arabic" });
-		playAudioRef.current?.(position, "recitation");
-	}, []);
-
-	const { audioRef, status: audioStatus, play: playAudio, toggle: toggleAudio, stop: stopAudio } = useVerseAudio(notify, onAudioFinished);
-	useEffect(() => {
-		playAudioRef.current = playAudio;
-	}, [playAudio]);
+		if (current.chapter !== position.chapter || current.verse !== position.verse) return null;
+		// A failed reading shows everything rather than hide the Arabic.
+		setStage(ended ? { position, stage: "arabic" } : null);
+		return ended ? "recitation" : null;
+	});
 	const spokenWord = useSpokenWord(audioRef, audioStatus);
 	const [ayahWords, setAyahWords] = useState<AyahWords | null>(null);
 	const recitedWord = useRecitedWord(audioRef, audioStatus, ayahWords);
@@ -219,34 +197,23 @@ export function App() {
 		}
 	}, [stopAudio]);
 
-	const completeRuku = useCallback((ruku: Ruku) => {
-		dispatch({ type: "reading-data/update", update: readingData => recordRukuCompletion(readingData, ruku, new Date()) });
-		const next = rukus[ruku.id];
-		if (next) goTo(next.start, "top");
-		return next?.start ?? null;
-	}, [goTo]);
-
 	const moveAyah = useCallback((direction: number) => {
 		const current = latestRef.current;
 		if (!current.translation) return;
-		const currentRuku = findRuku(current.state.position, rukus);
-		if (direction === 1 && currentRuku && isRukuEnd(current.state.position, currentRuku)) {
-			const next = completeRuku(currentRuku);
-			// Moving on is a direct user action, so the browser lets the
-			// translation reading start straight away.
-			if (next) {
-				setStage({ position: next, stage: "translation" });
-				playAudio(next, "translation");
-			}
-			return;
+		const position = current.state.position;
+		const currentRuku = findRuku(position, rukus);
+		const finishing = direction === 1 && isRukuEnd(position, currentRuku);
+		if (finishing) {
+			dispatch({ type: "reading-data/update", update: readingData => recordRukuCompletion(readingData, new Date()) });
 		}
-		const target = adjacentPosition(current.state.position, direction, chapters);
-		if (target) {
-			goTo(target, target.chapter !== current.state.position.chapter ? "top" : "nearest");
-			setStage({ position: target, stage: "translation" });
-			playAudio(target, "translation");
-		}
-	}, [completeRuku, goTo, playAudio]);
+		const target = finishing ? rukus[currentRuku!.id]?.start : adjacentPosition(position, direction, chapters);
+		if (!target) return;
+		goTo(target, finishing || target.chapter !== position.chapter ? "top" : "nearest");
+		// Moving on is a direct user action, so the browser lets the
+		// translation reading start straight away.
+		setStage({ position: target, stage: "translation" });
+		playAudio(target, "translation");
+	}, [goTo, playAudio]);
 
 	// Verse links, such as #2:255, open their ayah wherever they appear.
 	useEffect(() => {
@@ -278,42 +245,22 @@ export function App() {
 		if (!latestRef.current.state.readingData.settings.shortcutsSeen) updateSetting("shortcutsSeen", true);
 	}, [updateSetting]);
 
-	const showPage = useCallback((page: Page) => {
-		setActivePage(page);
-		setMinimalOpen(false);
-	}, []);
-
 	useEffect(() => {
 		window.scrollTo({ top: 0, behavior: "instant" });
 	}, [activePage]);
 
-	// Keyboard shortcuts for reading: arrows and space move between ayahs,
-	// and escape opens the reading menu.
+	// Keyboard shortcuts for reading: arrows and space move between ayahs.
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			const target = event.target as HTMLElement;
 			const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable;
-			const current = latestRef.current;
-			if (current.activePage === "reader" && (event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.ctrlKey && !event.metaKey && !event.altKey && !typing) {
-				event.preventDefault();
-				markShortcutsSeen();
-				moveAyah(event.key === "ArrowRight" ? 1 : -1);
-			}
-			if (current.activePage === "reader" && (event.key === " " || event.code === "Space") && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !["BUTTON", "A"].includes(target.tagName)) {
-				event.preventDefault();
-				markShortcutsSeen();
-				moveAyah(1);
-			}
-			if (event.key === "Escape") {
-				// Escape belongs to a field being filled in, such as a prayer time.
-				if (event.target instanceof HTMLInputElement && event.target.value) return;
-				if (!current.minimalOpen) {
-					setMinimalOpen(true);
-					window.setTimeout(() => document.querySelector<HTMLButtonElement>("#minimal-menu button:not([hidden])")?.focus());
-				} else {
-					setMinimalOpen(false);
-				}
-			}
+			if (latestRef.current.activePage !== "reader" || typing || event.ctrlKey || event.metaKey || event.altKey) return;
+			const space = (event.key === " " || event.code === "Space") && !["BUTTON", "A"].includes(target.tagName);
+			const direction = event.key === "ArrowRight" || space ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+			if (!direction) return;
+			event.preventDefault();
+			markShortcutsSeen();
+			moveAyah(direction);
 		};
 		document.addEventListener("keydown", onKeyDown);
 		return () => document.removeEventListener("keydown", onKeyDown);
@@ -339,16 +286,15 @@ export function App() {
 	 * Schedules the next browser reminder: five minutes before the iqama, and
 	 * after the prayer for its ruku. Reminders fire while the tab is open.
 	 */
-	const schedulePrayerReminder = useCallback(() => {
+	const schedulePrayerReminder = useCallback(function schedule() {
 		window.clearTimeout(reminderTimerRef.current);
-		const settings = latestRef.current.state.readingData.settings;
-		if (!settings.remindersEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
-		const prayers = getPrayerSchedule(latestRef.current.state.readingData);
+		const { readingData } = latestRef.current.state;
+		if (!readingData.settings.remindersEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
 		const reminderNow = new Date();
-		const next = getNextPrayerReminder(prayers, reminderNow);
+		const next = getNextPrayerReminder(getPrayerSchedule(readingData), reminderNow);
 		if (!next) return;
 		reminderTimerRef.current = window.setTimeout(() => {
-			const latest = latestRef.current.state;
+			const { state: latest, translation: verses } = latestRef.current;
 			const show = (title: string, body?: string) => {
 				const notification = new Notification(title, { body });
 				notification.onclick = () => {
@@ -363,17 +309,15 @@ export function App() {
 				const due = getRukuDue(latest.readingData, new Date(Math.max(Date.now(), next.at)));
 				if (due) {
 					const { chapter, verse } = latest.position;
-					const text = latestRef.current.translation?.[chapter - 1]?.[verse - 1]?.text;
+					const text = verses?.[chapter - 1]?.[verse - 1]?.text;
 					show(`After ${due.name}, one ruku`, text ? openingLine(text) : `Continue from ${chapter}:${verse}.`);
 				}
 			}
-			scheduleRef.current?.();
+			schedule();
 		}, Math.min(2147483647, Math.max(0, next.at - reminderNow.getTime())));
 	}, []);
-	useEffect(() => {
-		scheduleRef.current = schedulePrayerReminder;
-	});
 
+	// Changing the reminder setting or a prayer time reschedules the reminder.
 	useEffect(() => {
 		schedulePrayerReminder();
 		return () => window.clearTimeout(reminderTimerRef.current);
@@ -390,7 +334,6 @@ export function App() {
 	const onRemindersChange = useCallback((enabled: boolean) => {
 		if (!enabled) {
 			updateSetting("remindersEnabled", false);
-			schedulePrayerReminder();
 			return;
 		}
 		if (!("Notification" in window)) {
@@ -403,16 +346,14 @@ export function App() {
 				return;
 			}
 			updateSetting("remindersEnabled", true);
-			schedulePrayerReminder();
 			notify("Browser reminders are on while this tab is open.");
 		});
-	}, [notify, schedulePrayerReminder, updateSetting]);
+	}, [notify, updateSetting]);
 
 	const onPrayerTimeChange = useCallback((prayerId: PrayerId, field: keyof PrayerTimes, time: string) => {
 		if (!time) return;
 		updateSetting("prayerTimes", setPrayerTime(latestRef.current.state.readingData.settings.prayerTimes, prayerId, field, time));
-		schedulePrayerReminder();
-	}, [schedulePrayerReminder, updateSetting]);
+	}, [updateSetting]);
 
 	const streak = getStreakStats(state.readingData);
 	const verses = Array.isArray(translation) ? translation[state.position.chapter - 1] ?? null : null;
@@ -450,7 +391,7 @@ export function App() {
 							>
 								<Icon name={state.theme === "dark" ? "sun" : "moon"} />
 							</button>
-							<button type="button" className="icon-button theme-toggle" aria-label="Settings" onClick={() => showPage("settings")}>
+							<button type="button" className="icon-button theme-toggle" aria-label="Settings" onClick={() => setActivePage("settings")}>
 								<Icon name="settings" />
 							</button>
 						</>}
@@ -467,14 +408,10 @@ export function App() {
 						remindersEnabled={state.readingData.settings.remindersEnabled}
 						onPrayerTimeChange={onPrayerTimeChange}
 						onRemindersChange={onRemindersChange}
-						onBack={() => showPage("reader")}
+						onBack={() => setActivePage("reader")}
 					/>
 				</div>
 			</main>
-			<div id="minimal-menu" className="minimal-menu" hidden={!minimalOpen} role="dialog" aria-label="Reading menu">
-				<button type="button" onClick={() => showPage("reader")}>Return to reading</button>
-				<button type="button" onClick={() => showPage("settings")}>Settings</button>
-			</div>
 			<audio id="verse-audio" preload="none" crossOrigin="anonymous" hidden ref={audioRef} />
 		</>
 	);

@@ -1,21 +1,13 @@
 import { TRANSLATION_FILE, parseTranslation } from "./reader";
 import type { Chapter, Verse } from "./reader";
+import { cached } from "./util";
 
-/**
- * Loads the translation once, shared by every caller. A failed load is
- * forgotten, so the next call tries again.
- */
+/** Loads the translation once, shared by every caller; a failed load is tried again on the next call. */
 export function createTranslationLoader(chapters: readonly Chapter[], fetchFile: (file: string) => Promise<Response> = file => globalThis.fetch(file)) {
-	let request: Promise<Verse[][]> | null = null;
-	return function loadTranslation(): Promise<Verse[][]> {
-		if (request) return request;
-		const current = (async () => {
-			const response = await fetchFile(TRANSLATION_FILE);
-			if (!response.ok) throw new Error(`Translation request failed (${response.status}).`);
-			return parseTranslation(await response.text(), chapters);
-		})();
-		request = current;
-		current.catch(() => { if (request === current) request = null; });
-		return current;
-	};
+	const load = cached(async (file: string): Promise<Verse[][]> => {
+		const response = await fetchFile(file);
+		if (!response.ok) throw new Error(`Translation request failed (${response.status}).`);
+		return parseTranslation(await response.text(), chapters);
+	});
+	return () => load(TRANSLATION_FILE);
 }

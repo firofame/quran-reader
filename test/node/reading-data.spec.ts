@@ -5,13 +5,12 @@ import { createChapters, parseTranslation } from "../../src/lib/reader";
 import {
 	createDefaultReadingData,
 	DEFAULT_PRAYER_TIMES,
-	findRuku,
 	formatCountdown,
 	getNextPrayerMoment,
 	getNextPrayerReminder,
 	getPrayerSchedule,
 	getRukuIndex,
-	getTodayStats,
+	getStreakStats,
 	getRukuDue,
 	normalizeReadingData,
 	PRAYERS,
@@ -47,18 +46,33 @@ describe("Tanzil metadata", () => {
 });
 
 describe("reading history", () => {
-	it("counts the different rukus finished since local midnight against a target of five", () => {
-		const ruku = findRuku({ chapter: 1, verse: 1 }, rukus)!;
+	it("counts consecutive days with a ruku and keeps the streak until a whole day is missed", () => {
+		const day = (date: number, hour = 9) => new Date(2026, 10, date, hour);
 		let reading = createDefaultReadingData();
-		reading = recordRukuCompletion(reading, ruku, new Date(2026, 10, 10, 23, 59));
-		expect(getTodayStats(reading, new Date(2026, 10, 10, 23, 59)).completed).toBe(1);
-		expect(getTodayStats(reading, new Date(2026, 10, 11, 0, 1)).completed).toBe(0);
+		expect(getStreakStats(reading, day(10))).toEqual({ days: 0, readToday: false });
 
-		reading = recordRukuCompletion(reading, ruku, new Date(2026, 10, 11, 8));
-		reading = recordRukuCompletion(reading, ruku, new Date(2026, 10, 11, 9));
-		expect(getTodayStats(reading, new Date(2026, 10, 11, 10))).toEqual({ target: 5, completed: 1, bonus: 0, reached: false });
-		for (const id of [2, 3, 4, 5, 6]) reading = recordRukuCompletion(reading, rukus[id - 1], new Date(2026, 10, 11, 10));
-		expect(getTodayStats(reading, new Date(2026, 10, 11, 11))).toEqual({ target: 5, completed: 6, bonus: 1, reached: true });
+		reading = recordRukuCompletion(reading, rukus[0], day(10, 23));
+		reading = recordRukuCompletion(reading, rukus[1], day(11, 0));
+		reading = recordRukuCompletion(reading, rukus[2], day(11, 20));
+		expect(getStreakStats(reading, day(11, 21))).toEqual({ days: 2, readToday: true });
+		expect(getStreakStats(reading, day(12, 23))).toEqual({ days: 2, readToday: false });
+		expect(getStreakStats(reading, day(13, 0))).toEqual({ days: 0, readToday: false });
+
+		reading = recordRukuCompletion(reading, rukus[3], day(12));
+		expect(getStreakStats(reading, day(12))).toEqual({ days: 3, readToday: true });
+		reading = recordRukuCompletion(reading, rukus[4], day(15));
+		expect(getStreakStats(reading, day(15))).toEqual({ days: 1, readToday: true });
+	});
+
+	it("keeps the streak past the week of saved reads, and rebuilds it for data saved without one", () => {
+		let reading = createDefaultReadingData();
+		for (let date = 1; date <= 20; date++) reading = recordRukuCompletion(reading, rukus[0], new Date(2026, 10, date, 8));
+		const reloaded = normalizeReadingData(JSON.parse(JSON.stringify(reading)), new Date(2026, 10, 20, 9).getTime());
+		expect(getStreakStats(reloaded, new Date(2026, 10, 20, 9)).days).toBe(20);
+
+		const { streak: _, ...withoutStreak } = reading;
+		const rebuilt = normalizeReadingData(JSON.parse(JSON.stringify(withoutStreak)), new Date(2026, 10, 20, 9).getTime());
+		expect(rebuilt.streak).toEqual({ start: "2026-11-14", last: "2026-11-20" });
 	});
 
 	it("keeps only the last week of finished rukus", () => {
@@ -93,9 +107,10 @@ describe("reading history", () => {
 		expect(migrated).toEqual({
 			version: READER_SCHEMA_VERSION,
 			rukuReads: [{ rukuId: 1, at: at(12, 6) }],
+			streak: { start: "2026-11-12", last: "2026-11-12" },
 			settings: { prayerTimes: {}, remindersEnabled: true, shortcutsSeen: true },
 		});
-		expect(getTodayStats(migrated, new Date(NOW)).completed).toBe(1);
+		expect(getStreakStats(migrated, new Date(NOW))).toEqual({ days: 1, readToday: true });
 		expect(normalizeReadingData(JSON.parse(JSON.stringify(migrated)), NOW)).toEqual(migrated);
 		expect(normalizeReadingData(null)).toEqual(createDefaultReadingData());
 	});

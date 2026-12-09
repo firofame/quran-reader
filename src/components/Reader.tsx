@@ -5,7 +5,7 @@ import { VerseCard } from "./VerseCard";
 import type { ReadingStage } from "./VerseCard";
 import { Icon } from "./Icon";
 import { findRuku, getRukuProgress, isRukuEnd } from "../lib/reading-data";
-import type { TodayStats } from "../lib/reading-data";
+import type { StreakStats } from "../lib/reading-data";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, adjacentPosition, findAyah } from "../lib/reader";
 import type { Position, Verse } from "../lib/reader";
 import { chapters, rukus } from "../lib/quran";
@@ -18,7 +18,7 @@ interface ReaderProps {
 	verses: Verse[] | null;
 	loading: boolean;
 	loadError: boolean;
-	today: TodayStats;
+	streak: StreakStats;
 	countdown: PrayerCountdown | null;
 	shortcutsSeen: boolean;
 	fontSize: number;
@@ -36,7 +36,7 @@ interface ReaderProps {
 	actions?: ReactNode;
 }
 
-export function Reader({ position, verses, loading, loadError, today, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage, actions }: ReaderProps) {
+export function Reader({ position, verses, loading, loadError, streak, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage, actions }: ReaderProps) {
 	const chapter = chapters[position.chapter - 1];
 	const ayah = verses ? findAyah(verses, position.verse) : null;
 	const currentRuku = findRuku(position, rukus);
@@ -74,7 +74,7 @@ export function Reader({ position, verses, loading, loadError, today, countdown,
 			<div className="reader-header">
 				<ChapterHeading chapter={chapter} ayah={ayah} actions={actions} />
 			</div>
-			<DailyPanel today={today} countdown={countdown} rukuProgress={rukuProgress} />
+			<DailyPanel streak={streak} countdown={countdown} rukuProgress={rukuProgress} />
 			<div id="ayah-status" className="sr-only" role="status" hidden={!ayah}>
 				AYAH {position.verse} OF {chapter.verses}
 			</div>

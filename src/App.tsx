@@ -19,7 +19,7 @@ import {
 	getNextPrayerReminder,
 	getPrayerSchedule,
 	getRukuDue,
-	getTodayStats,
+	getStreakStats,
 	isRukuEnd,
 	recordRukuCompletion,
 	setPrayerTime,
@@ -180,11 +180,9 @@ export function App() {
 
 	useEffect(() => {
 		const currentRuku = findRuku(state.position, rukus);
-		const today = getTodayStats(state.readingData);
-		const dayLabel = today.reached
-			? `${today.target}/${today.target}${today.bonus ? ` +${today.bonus}` : ""} today`
-			: `${today.completed}/${today.target} today`;
-		document.title = `${currentRuku ? `Ruku ${currentRuku.id}` : `Ayah ${state.position.chapter}:${state.position.verse}`} · ${dayLabel} — The Quran`;
+		const { days } = getStreakStats(state.readingData);
+		const streakLabel = days ? ` · ${days}-day streak` : "";
+		document.title = `${currentRuku ? `Ruku ${currentRuku.id}` : `Ayah ${state.position.chapter}:${state.position.verse}`}${streakLabel} — The Quran`;
 	}, [state.position, state.readingData]);
 
 	// The translation file loads once and is kept for as long as the page is open.
@@ -416,7 +414,7 @@ export function App() {
 		schedulePrayerReminder();
 	}, [schedulePrayerReminder, updateSetting]);
 
-	const today = getTodayStats(state.readingData);
+	const streak = getStreakStats(state.readingData);
 	const verses = Array.isArray(translation) ? translation[state.position.chapter - 1] ?? null : null;
 
 	return (
@@ -430,7 +428,7 @@ export function App() {
 						verses={verses}
 						loading={translation === "loading"}
 						loadError={translation === "error"}
-						today={today}
+						streak={streak}
 						countdown={countdown}
 						shortcutsSeen={state.readingData.settings.shortcutsSeen}
 						fontSize={state.fontSize}

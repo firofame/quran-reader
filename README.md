@@ -7,8 +7,8 @@ translation.
 - Complete Tanzil chapter and ayah metadata is baked in: verses, revelation
   order, revelation place, rukus, pages, manzils, hizb quarters, juzs, and
   sajdas.
-- Resume the saved ayah and see today's ruku progress. The position,
-  settings, and the rukus finished this week stay in this browser.
+- Resume the saved ayah and see your reading streak. The position,
+  settings, the streak, and the rukus finished this week stay in this browser.
 - Daily progress review, the five daily prayers with adjustable times, and
   optional browser reminders.
 - Each ayah's Arabic words are shown right to left in the King Fahad Complex
@@ -53,7 +53,8 @@ key from the Inworld Portal.
 
 - See the current ayah's page, ruku, manzil, hizb, and juz; sajda ayahs carry a
   subtle ۩ marker.
-- The daily panel shows today's progress toward a fixed target of five rukus.
+- The daily panel shows your streak of days with at least one ruku. It stays
+  alive until a whole day passes without one; there is no daily target.
   A small gold ring tracks your position within the current ruku, filling at its
   last ayah and resetting when you enter another ruku.
 - Read one ayah at a time, then use **Back** / **Continue** or the left/right arrow keys
@@ -139,7 +140,7 @@ In `src/lib/`:
 
 - `reader.ts` — chapters, ayah metadata, translation parsing and paragraphs,
   navigation, and the saved state with its reducer.
-- `reading-data.ts` — the rukus, today's ruku count, the prayer schedule,
+- `reading-data.ts` — the rukus, the reading streak, the prayer schedule,
   countdowns, reminders, and the ruku that is due.
 - `word-by-word.ts`, `mushaf-font.ts`, `tafsir.ts` — the Arabic words, their
   timings and fonts, and the tafsir, from Quran.com.

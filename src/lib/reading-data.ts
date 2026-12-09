@@ -2,7 +2,6 @@ import type { Chapter, Position } from "./reader";
 import type { QuranMetadata } from "./quran-data";
 
 export const READER_SCHEMA_VERSION = 12;
-export const DAILY_TARGET = 5;
 
 export type PrayerId = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
@@ -64,9 +63,17 @@ export interface ReadingSettings {
 
 export interface ReadingData {
 	version: number;
-	/** Recent rukus, enough for today's count and the prayer that is due. */
+	/** Recent rukus, enough for the prayer that is due. */
 	rukuReads: RukuRead[];
+	/** The current run of days with at least one ruku, or null before the first. */
+	streak: ReadingStreak | null;
 	settings: ReadingSettings;
+}
+
+/** A run of consecutive local days, each a `YYYY-MM-DD` key. */
+export interface ReadingStreak {
+	start: string;
+	last: string;
 }
 
 export interface Ruku {
@@ -79,11 +86,42 @@ export interface Ruku {
 /** Ruku reads older than this are dropped: nothing looks further back. */
 const KEEP_READS_MS = 7 * 24 * 60 * 60 * 1000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The local calendar day of a date, as `YYYY-MM-DD`. */
+export function dayKey(date: Date): string {
+	const pad = (value: number) => String(value).padStart(2, "0");
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Whole days from one day key to another; rounding absorbs daylight saving. */
+function daysBetween(from: string, to: string): number {
+	const [fy, fm, fd] = from.split("-").map(Number);
+	const [ty, tm, td] = to.split("-").map(Number);
+	return Math.round((new Date(ty, tm - 1, td).getTime() - new Date(fy, fm - 1, fd).getTime()) / 864e5);
+}
+
+/** Extends the streak with a read on `day`, or starts a new one after a gap. */
+function extendStreak(streak: ReadingStreak | null, day: string): ReadingStreak {
+	if (!streak) return { start: day, last: day };
+	const gap = daysBetween(streak.last, day);
+	if (gap <= 0) return streak;
+	return gap === 1 ? { start: streak.start, last: day } : { start: day, last: day };
+}
+
+function cleanStreak(value: unknown, reads: readonly RukuRead[]): ReadingStreak | null {
+	if (isObject(value) && typeof value.start === "string" && typeof value.last === "string"
+		&& DAY_KEY.test(value.start) && DAY_KEY.test(value.last) && daysBetween(value.start, value.last) >= 0) {
+		return { start: value.start, last: value.last };
+	}
+	// Saved before streaks existed: rebuild what the recent reads show.
+	return [...reads].sort((a, b) => a.at - b.at).reduce<ReadingStreak | null>((streak, read) => extendStreak(streak, dayKey(new Date(read.at))), null);
+}
 export function createDefaultReadingData(): ReadingData {
 	return {
 		version: READER_SCHEMA_VERSION,
 		rukuReads: [],
+		streak: null,
 		settings: { prayerTimes: {}, remindersEnabled: false, shortcutsSeen: false },
 	};
 }
@@ -172,6 +210,7 @@ export function normalizeReadingData(raw: unknown, now = Date.now()): ReadingDat
 	return {
 		version: READER_SCHEMA_VERSION,
 		rukuReads,
+		streak: cleanStreak(raw.streak, rukuReads),
 		settings: {
 			prayerTimes: cleanOverrides(settings.prayerTimes, legacy),
 			remindersEnabled: Boolean(settings.remindersEnabled),
@@ -271,20 +310,20 @@ export function formatCountdown(milliseconds: number): string {
 	return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 }
 
-export interface TodayStats {
-	target: number;
-	completed: number;
-	bonus: number;
-	reached: boolean;
+export interface StreakStats {
+	/** Consecutive days with at least one ruku, counting today once read. */
+	days: number;
+	readToday: boolean;
 }
 
-/** The different rukus finished since local midnight. */
-export function getTodayStats(readingData: ReadingData, date = new Date()): TodayStats {
-	const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-	const nextMidnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
-	const today = new Set(readingData.rukuReads.filter(read => read.at >= midnight && read.at < nextMidnight).map(read => read.rukuId));
-	const completed = today.size;
-	return { target: DAILY_TARGET, completed, bonus: Math.max(0, completed - DAILY_TARGET), reached: completed >= DAILY_TARGET };
+/** The streak still counts until a whole day passes without a ruku. */
+export function getStreakStats(readingData: ReadingData, date = new Date()): StreakStats {
+	const { streak } = readingData;
+	if (!streak) return { days: 0, readToday: false };
+	// A clock moved back (travel west, a corrected time) counts as the same day.
+	const sinceLast = Math.max(0, daysBetween(streak.last, dayKey(date)));
+	if (sinceLast > 1) return { days: 0, readToday: false };
+	return { days: daysBetween(streak.start, streak.last) + 1, readToday: sinceLast === 0 };
 }
 
 export function recordRukuCompletion(readingData: ReadingData, ruku: Ruku, date = new Date()): ReadingData {
@@ -292,6 +331,7 @@ export function recordRukuCompletion(readingData: ReadingData, ruku: Ruku, date 
 	return {
 		...readingData,
 		rukuReads: [...readingData.rukuReads.filter(read => read.at > now - KEEP_READS_MS), { rukuId: ruku.id, at: now }],
+		streak: extendStreak(readingData.streak, dayKey(date)),
 	};
 }
 

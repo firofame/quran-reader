@@ -122,9 +122,9 @@ select option { background: var(--paper); color: var(--text); }
 .daily-panel { display: flex; flex-direction: column; background: color-mix(in srgb, var(--paper) 90%, var(--green-soft)); }
 .daily-panel-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; padding: 6px 28px; }
 .daily-panel-copy { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.today-progress { color: var(--ink); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.today-bonus { font-weight: 400; }
-.target-reached-label { color: var(--green); font-weight: 500; font-size: 10px; }
+.streak-progress { color: var(--ink); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.streak-status { color: var(--muted); font-size: 10px; }
+.streak-status-done { color: var(--green); font-weight: 500; }
 
 .prayer-countdown { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
 .prayer-countdown span { white-space: nowrap; }
@@ -311,7 +311,7 @@ select option { background: var(--paper); color: var(--text); }
   .daily-panel-main { gap: 8px; }
   .daily-panel-copy { gap: 4px 10px; }
   .prayer-countdown { font-size: 9px; gap: 5px; }
-  .target-reached-label { flex-basis: 100%; }
+  .streak-status { flex-basis: 100%; }
   .settings-grid { grid-template-columns: 1fr; }
   .prayer-editor-head, .prayer-editor-row { grid-template-columns: 1fr 108px 108px; }
 }

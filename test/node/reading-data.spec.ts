@@ -74,6 +74,7 @@ describe("reading history", () => {
 			settings: { ...createDefaultReadingData().settings, remindersEnabled: true },
 		});
 		expect(normalizeReadingData(null)).toEqual(createDefaultReadingData());
+		expect(normalizeReadingData({ rukuReads: [{ rukuId: 1, at: 5 }, { rukuId: 2, at: 9 }, "x"] }).lastRukuAt).toBe(9);
 	});
 });
 

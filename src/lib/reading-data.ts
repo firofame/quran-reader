@@ -135,7 +135,8 @@ function cleanOverrides(value: unknown): PrayerOverrides {
 export function normalizeReadingData(raw: unknown): ReadingData {
 	if (!isObject(raw)) return createDefaultReadingData();
 	const settings = isObject(raw.settings) ? raw.settings : {};
-	const { lastRukuAt } = raw;
+	// Data saved before `lastRukuAt` kept a list of recent reads instead.
+	const lastRukuAt = raw.lastRukuAt ?? (Array.isArray(raw.rukuReads) ? Math.max(0, ...raw.rukuReads.map(read => isObject(read) ? Number(read.at) || 0 : 0)) : null);
 	return {
 		lastRukuAt: typeof lastRukuAt === "number" && Number.isSafeInteger(lastRukuAt) && lastRukuAt > 0 ? lastRukuAt : null,
 		streak: cleanStreak(raw.streak),

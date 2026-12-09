@@ -320,8 +320,9 @@ export interface StreakStats {
 export function getStreakStats(readingData: ReadingData, date = new Date()): StreakStats {
 	const { streak } = readingData;
 	if (!streak) return { days: 0, readToday: false };
-	const sinceLast = daysBetween(streak.last, dayKey(date));
-	if (sinceLast > 1 || sinceLast < 0) return { days: 0, readToday: false };
+	// A clock moved back (travel west, a corrected time) counts as the same day.
+	const sinceLast = Math.max(0, daysBetween(streak.last, dayKey(date)));
+	if (sinceLast > 1) return { days: 0, readToday: false };
 	return { days: daysBetween(streak.start, streak.last) + 1, readToday: sinceLast === 0 };
 }
 

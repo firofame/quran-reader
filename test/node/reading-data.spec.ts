@@ -62,6 +62,7 @@ describe("reading history", () => {
 		expect(getStreakStats(reading, day(12))).toEqual({ days: 3, readToday: true });
 		reading = recordRukuCompletion(reading, rukus[4], day(15));
 		expect(getStreakStats(reading, day(15))).toEqual({ days: 1, readToday: true });
+		expect(getStreakStats(reading, day(14, 23))).toEqual({ days: 1, readToday: true });
 	});
 
 	it("keeps the streak past the week of saved reads, and rebuilds it for data saved without one", () => {

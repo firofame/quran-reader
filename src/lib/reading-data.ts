@@ -38,11 +38,11 @@ export interface PrayerMoment extends ScheduledPrayer {
  * Settings are saved, so a change here reaches every other time.
  */
 export const DEFAULT_PRAYER_TIMES: Record<PrayerId, PrayerTimes> = {
-	fajr: { adhan: "05:05", iqama: "05:50" },
-	dhuhr: { adhan: "12:18", iqama: "13:15" },
-	asr: { adhan: "15:39", iqama: "17:00" },
-	maghrib: { adhan: "18:07", iqama: "18:10" },
-	isha: { adhan: "19:27", iqama: "19:42" },
+	fajr: { adhan: "05:07", iqama: "05:52" },
+	dhuhr: { adhan: "12:20", iqama: "13:15" },
+	asr: { adhan: "15:40", iqama: "17:00" },
+	maghrib: { adhan: "18:08", iqama: "18:11" },
+	isha: { adhan: "19:28", iqama: "19:43" },
 };
 
 /** The times changed in Settings; every other time follows the defaults. */

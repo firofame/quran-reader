@@ -53,9 +53,16 @@ export function VideoButton({ verse, words, theme, onError }: VideoButtonProps) 
 		}
 	};
 
+	// Resets at once: the preparation before rendering cannot be interrupted, only ignored.
+	const cancel = () => {
+		rendering.current?.abort();
+		rendering.current = null;
+		setProgress(null);
+	};
+
 	if (progress !== null) {
 		const percent = `${Math.round(progress * 100)}%`;
-		return <button type="button" className="video-label" onClick={() => rendering.current?.abort()} aria-label={`Making the video, ${percent}. Cancel`} title="Cancel the video">{percent}</button>;
+		return <button type="button" className="video-label" onClick={cancel} aria-label={`Making the video, ${percent}. Cancel`} title="Cancel the video">{percent}</button>;
 	}
 	// Sharing needs a fresh tap, so a finished video waits for one.
 	if (file) return <button type="button" className="video-label" onClick={() => void saveVideo(file)}>Save video</button>;

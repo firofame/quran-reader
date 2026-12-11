@@ -36,8 +36,8 @@ const palettes = {
 };
 const serif = 'Georgia, "Times New Roman", serif';
 const sans = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif';
-/** How long screens and paragraphs take to fade, in seconds. */
-const FADE = 0.4;
+/** How long a screen or paragraph takes to fade out, and the next to fade in, in seconds. */
+const FADE = 0.2;
 /** How long a word takes to light, in seconds. */
 const LIGHT = 0.15;
 
@@ -74,31 +74,33 @@ export function AyahVideo({ words: ayah, paragraphs, recitationSeconds, theme }:
 	const palette = palettes[theme];
 	const chapter = chapters[ayah.chapter - 1];
 	const finished = time >= recitationSeconds;
-	// Until the first word is recited every word shows in full, so the cover is never dim.
-	const begun = ayah.timings.length > 0 && time >= ayah.timings[0].start;
+	// Until the first word is recited every word shows in full; the first frame always does, as it is the cover.
+	const begun = frame > 0 && ayah.timings.length > 0 && time >= ayah.timings[0].start;
 
 	const timingIndex = wordAt(ayah.timings.map(({ start, end }) => [start, end] as const), time);
 	const timing = timingIndex === null || finished ? null : ayah.timings[timingIndex];
 	const recited = timing?.position ?? null;
 	const startOf = new Map(ayah.timings.map(({ position, start }) => [position, start]));
 
-	// A screen holds until the next one's first word is recited, fading out just before.
+	// A screen holds until just before the next one's first word is recited. The change
+	// finishes as that word begins, so it is never dim while it is heard.
 	const screens = wordScreens(ayah.words);
 	const starts = screenStarts(screens, ayah.timings);
-	const screenIndex = starts.reduce((current, start, index) => (start <= time ? index : current), 0);
+	const screenIndex = starts.reduce((current, start, index) => (start - FADE <= time ? index : current), 0);
 	const screen = screens[screenIndex];
 	const next = starts[screenIndex + 1] ?? Infinity;
 	const screenOpacity = Math.min(
-		screenIndex === 0 ? 1 : interpolate(time, [starts[screenIndex], starts[screenIndex] + FADE], [0, 1], clamp),
-		Number.isFinite(next) ? interpolate(time, [next - FADE, next], [1, 0], clamp) : 1,
+		screenIndex === 0 ? 1 : interpolate(time, [starts[screenIndex] - FADE, starts[screenIndex]], [0, 1], clamp),
+		Number.isFinite(next) ? interpolate(time, [next - 2 * FADE, next - FADE], [1, 0], clamp) : 1,
 	);
 
-	const span = paragraphSpan(paragraphs, Math.min(time / recitationSeconds, 1));
+	// Paragraphs change the same way, finishing as each one's share of the recitation begins.
+	const span = paragraphSpan(paragraphs, Math.min((time + FADE) / recitationSeconds, 1));
 	const [paragraphStart, paragraphEnd] = [span.start * recitationSeconds, span.end * recitationSeconds];
 	const paragraph = paragraphs[span.index];
 	const paragraphOpacity = Math.min(
-		span.index === 0 ? 1 : interpolate(time, [paragraphStart, paragraphStart + FADE], [0, 1], clamp),
-		span.index === paragraphs.length - 1 ? 1 : interpolate(time, [paragraphEnd - FADE, paragraphEnd], [1, 0], clamp),
+		span.index === 0 ? 1 : interpolate(time, [paragraphStart - FADE, paragraphStart], [0, 1], clamp),
+		span.index === paragraphs.length - 1 ? 1 : interpolate(time, [paragraphEnd - 2 * FADE, paragraphEnd - FADE], [1, 0], clamp),
 	);
 
 	const meaning = timing ? ayah.words.find(word => word.position === timing.position)?.meaning ?? "" : "";

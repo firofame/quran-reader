@@ -86,7 +86,7 @@ export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spok
 					>
 						<Icon name={reading.kind === "pause" ? "pause" : "speaker"} />
 					</button>
-					{words && <VideoButton key={`${verse.chapter}:${verse.verse}:${theme}`} verse={verse} words={words} theme={theme} onError={onNotify} />}
+					{words && <VideoButton key={`${verse.chapter}:${verse.verse}:${theme}`} verse={verse} words={words} theme={theme} onNotify={onNotify} />}
 				</div>
 			</div>
 			<div className="verse-body">

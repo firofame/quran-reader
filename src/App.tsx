@@ -153,7 +153,7 @@ export function App() {
 	useEffect(() => {
 		document.documentElement.dataset.theme = state.theme;
 		document.documentElement.style.setProperty("--reading-size", `${state.fontSize}px`);
-		document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "dark" ? "#191e1b" : "#f8f6ef");
+		document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "dark" ? "#0d171c" : "#f8f1e4");
 	}, [state.theme, state.fontSize]);
 
 	useEffect(() => {

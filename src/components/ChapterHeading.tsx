@@ -47,7 +47,10 @@ export function ChapterHeading({ chapter, ayah, actions }: { chapter: { id: numb
 		<div id="chapter-heading" className="chapter-heading">
 			<div className="chapter-heading-title">
 				<h1>{chapter.id}. {chapter.name}</h1>
-				<span className="sr-only">{chapter.meaning} · {chapter.verses} ayahs · {chapter.origin}</span>
+				<p className="chapter-subtitle">
+					{chapter.meaning}{ayah && <> · <span className="chapter-subtitle-reference">{ayah.chapter}:{ayah.verse}</span></>}
+					<span className="sr-only"> · {chapter.verses} ayahs · {chapter.origin}</span>
+				</p>
 			</div>
 			<div className="chapter-heading-meta">
 				<p className="chapter-meta-line">

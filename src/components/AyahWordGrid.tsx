@@ -33,7 +33,7 @@ export function AyahWordGrid({ words, recitedWord }: AyahWordGridProps) {
 			{words.words.map(word => {
 				const glyph = mushaf && word.glyph && word.page !== null;
 				return (
-					<li key={word.position} className={word.position === recitedWord ? "ayah-word reciting" : "ayah-word"}>
+					<li key={word.position} className={word.position === recitedWord ? "ayah-word reciting" : recitedWord !== null && word.position > recitedWord ? "ayah-word waiting" : "ayah-word"}>
 						{glyph
 							? <>
 								<span className="ayah-word-arabic mushaf" style={{ fontFamily: `"${mushafFontFamily(word.page!)}"` }} aria-hidden="true">{word.glyph}</span>

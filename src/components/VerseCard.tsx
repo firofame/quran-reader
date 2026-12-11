@@ -91,6 +91,7 @@ export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spok
 			</div>
 			<div className="verse-body">
 				{words && stage !== "translation" && <AyahWordGrid words={words} recitedWord={recitedWord} />}
+				{words && stage === null && <div className="ayah-divider" aria-hidden="true">✦</div>}
 				{stage !== "arabic" && paragraphs.map((segments, paragraphIndex) => (
 					<p key={paragraphIndex} lang={language} dir="auto">
 						{segments.map((segment, segmentIndex) => (

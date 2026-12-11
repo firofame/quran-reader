@@ -3,6 +3,7 @@ import { Notice } from "./components/Notice";
 import type { NoticeState } from "./components/Notice";
 import { Reader } from "./components/Reader";
 import { SettingsPage } from "./components/SettingsPage";
+import { Sky } from "./components/Sky";
 import { Icon } from "./components/Icon";
 import { useNow } from "./hooks/use-now";
 import { useVerseAudio } from "./hooks/use-verse-audio";
@@ -153,7 +154,7 @@ export function App() {
 	useEffect(() => {
 		document.documentElement.dataset.theme = state.theme;
 		document.documentElement.style.setProperty("--reading-size", `${state.fontSize}px`);
-		document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "dark" ? "#191e1b" : "#f8f6ef");
+		document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.theme === "dark" ? "#0d171c" : "#f8f1e4");
 	}, [state.theme, state.fontSize]);
 
 	useEffect(() => {
@@ -360,6 +361,7 @@ export function App() {
 
 	return (
 		<>
+			<Sky />
 			<a className="skip-link" href="#main">Skip to reading</a>
 			<Notice notice={notice} />
 			<main id="main" tabIndex={-1}>

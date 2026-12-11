@@ -103,8 +103,10 @@ export function AyahVideo({ words: ayah, paragraphs, recitationSeconds, theme }:
 		span.index === paragraphs.length - 1 ? 1 : interpolate(time, [paragraphEnd - 2 * FADE, paragraphEnd - FADE], [1, 0], clamp),
 	);
 
-	const meaning = timing ? ayah.words.find(word => word.position === timing.position)?.meaning ?? "" : "";
-	const meaningOpacity = timing ? interpolate(time, [timing.start, timing.start + LIGHT], [0, 1], clamp) : 0;
+	// A meaning shows only under its own screen, so none lingers beneath the next.
+	const meaningWord = timing ? screen.find(word => word.position === timing.position) : undefined;
+	const meaning = meaningWord?.meaning ?? "";
+	const meaningOpacity = timing && meaningWord ? interpolate(time, [timing.start, timing.start + LIGHT], [0, 1], clamp) : 0;
 	const arabicSize = screen.length <= 3 ? 118 : screen.length <= 6 ? 96 : 82;
 
 	// The sky drifts and the words draw slowly closer, so even a still moment breathes.
@@ -139,7 +141,8 @@ export function AyahVideo({ words: ayah, paragraphs, recitationSeconds, theme }:
 						{screen.map(word => {
 							const start = startOf.get(word.position);
 							// Recited words stay lit; the one being recited glows; the rest wait, dimmed.
-							const lit = !begun || finished || (start !== undefined && start <= time);
+							// A word the timings leave out is never known to be recited, so it stays lit.
+							const lit = !begun || finished || start === undefined || start <= time;
 							const reciting = word.position === recited;
 							const light = reciting && start !== undefined ? interpolate(time, [start, start + LIGHT], [0, 1], clamp) : 0;
 							const mushaf = word.glyph && word.page !== null;

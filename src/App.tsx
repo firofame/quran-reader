@@ -381,6 +381,8 @@ export function App() {
 						words={ayahWords}
 						recitedWord={recitedWord}
 						stage={stage && stage.position.chapter === state.position.chapter && stage.position.verse === state.position.verse ? stage.stage : null}
+						theme={state.theme}
+						onNotify={notify}
 						actions={<>
 							<button
 								id="theme-toggle"

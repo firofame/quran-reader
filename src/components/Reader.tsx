@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { findRuku, getRukuProgress, isRukuEnd } from "../lib/reading-data";
 import type { StreakStats } from "../lib/reading-data";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, adjacentPosition, findAyah } from "../lib/reader";
-import type { Position, Verse } from "../lib/reader";
+import type { Position, Theme, Verse } from "../lib/reader";
 import { chapters, rukus } from "../lib/quran";
 import type { VerseAudioSource, VerseAudioStatus } from "../hooks/use-verse-audio";
 import type { PrayerCountdown } from "./DailyPanel";
@@ -32,11 +32,14 @@ interface ReaderProps {
 	recitedWord: number | null;
 	/** Which part of the current ayah is shown while it is read; null shows both. */
 	stage: ReadingStage | null;
+	theme: Theme;
+	/** Shows the reader a message. */
+	onNotify: (message: string) => void;
 	/** Page controls shown at the end of the chapter heading. */
 	actions?: ReactNode;
 }
 
-export function Reader({ position, verses, loading, loadError, streak, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage, actions }: ReaderProps) {
+export function Reader({ position, verses, loading, loadError, streak, countdown, shortcutsSeen, fontSize, onFontSizeAdjust, onMove, onRetry, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage, theme, onNotify, actions }: ReaderProps) {
 	const chapter = chapters[position.chapter - 1];
 	const ayah = verses ? findAyah(verses, position.verse) : null;
 	const currentRuku = findRuku(position, rukus);
@@ -92,7 +95,9 @@ export function Reader({ position, verses, loading, loadError, streak, countdown
 						spokenWord={audioStatus?.source === "translation" && audioStatus.position.chapter === ayah.chapter && audioStatus.position.verse === ayah.verse ? spokenWord : null}
 						words={words && words.chapter === ayah.chapter && words.verse === ayah.verse ? words : null}
 						recitedWord={recitedWord}
-						stage={stage} />
+						stage={stage}
+						theme={theme}
+						onNotify={onNotify} />
 					: <div className="empty-state"><h3>No verses found</h3><p>This part of the chapter could not be loaded.</p></div>)}
 			</div>
 			<div className="reader-font-control">

@@ -27,6 +27,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,txt,webmanifest}'],
+        // Video making is large and needs a connection anyway, so it loads only when used.
+        globIgnores: ['**/node_modules/**/*', '**/render-ayah-video-*.js', '**/mediabunny-*.js'],
         cleanupOutdatedCaches: true,
       },
     }),

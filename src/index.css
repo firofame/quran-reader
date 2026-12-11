@@ -146,6 +146,7 @@ select option { background: var(--paper); color: var(--text); }
 .verse-audio-action button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; color: var(--muted); }
 .verse-audio-action button:hover:not(:disabled) { color: var(--green); background: var(--green-soft); }
 .verse-audio-action button svg { width: 13px; height: 13px; }
+.verse-audio-action .video-label { width: auto; padding: 0 8px; border-radius: 13px; color: var(--green); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* The word being read aloud */
 .ayah-words { display: flex; flex-wrap: wrap; gap: 14px 6px; margin: 0 0 26px; padding: 0 0 24px; list-style: none; border-bottom: 1px solid var(--line); }

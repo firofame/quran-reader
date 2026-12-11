@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paragraphAt, videoCaption, videoSeconds, wordScreens } from "../../src/video/screens";
+import { paragraphAt, paragraphSpan, screenStarts, videoCaption, videoSeconds, wordScreens } from "../../src/video/screens";
 
 describe("ayah video", () => {
 	it("splits words into balanced screens, in order", () => {
@@ -32,5 +32,18 @@ describe("ayah video", () => {
 		const caption = videoCaption({ chapter: 2, verse: 282, name: "Al-Baqarah", meaning: "The Cow", translation: "word ".repeat(1000) });
 		expect(caption.length).toBeLessThanOrEqual(2200);
 		expect(caption).toContain("word word…\n\nRecitation");
+	});
+
+	it("gives each paragraph's span of the recitation", () => {
+		const paragraphs = ["a".repeat(300), "b".repeat(100)];
+		expect(paragraphSpan(paragraphs, 0.5)).toEqual({ index: 0, start: 0, end: 0.75 });
+		expect(paragraphSpan(paragraphs, 0.9)).toEqual({ index: 1, start: 0.75, end: 1 });
+		expect(paragraphSpan(paragraphs, 1)).toEqual({ index: 1, start: 0.75, end: 1 });
+	});
+
+	it("starts each later screen as its first word is recited", () => {
+		const screens = [[{ position: 1 }, { position: 2 }], [{ position: 3 }, { position: 4 }], [{ position: 5 }]];
+		const timings = [1, 2, 3, 4].map(position => ({ position, start: position * 0.5 }));
+		expect(screenStarts(screens, timings)).toEqual([0, 1.5, Infinity]);
 	});
 });

@@ -22,8 +22,10 @@ translation.
 - A **Tafsir** drawer under each ayah opens Ibn Kathir (Abridged) in English.
 - One-ayah Arabic recitation is available from the play icon beside each ayah.
   Playback starts only after a direct click.
-- The video icon beside each ayah makes a vertical MP4 of its recitation, with
-  each Arabic word lit as it is recited above the translation, to save or share.
+- The video icon beside each ayah makes a vertical MP4 of its recitation, to
+  save or share: the Arabic lights word by word as it is recited, with each
+  word's meaning beneath it and the translation below, over a slowly moving
+  dawn (light theme) or night (dark theme) sky.
   It is made for Instagram Reels (1080×1920, 30 fps, H.264 and AAC, text clear
   of the Reels buttons and caption), and saving it also copies a caption.
   The video is made in your own browser (Chrome 94+, Firefox 130+, Safari 26+).

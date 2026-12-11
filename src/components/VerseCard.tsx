@@ -1,6 +1,7 @@
 import { Icon } from "./Icon";
 import { AyahWordGrid } from "./AyahWordGrid";
 import { TafsirPanel } from "./TafsirPanel";
+import { VideoButton } from "./VideoButton";
 import type { AyahWords } from "../lib/word-by-word";
 import { useMemo } from "react";
 import { TRANSLATION_LANGUAGE as language, splitTranslationGlosses, splitTranslationParagraphs } from "../lib/reader";
@@ -8,7 +9,7 @@ import { wordIndexes, wordPieces } from "../lib/words";
 import type { WordPiece } from "../lib/words";
 import { verseAudioLabel } from "../hooks/use-verse-audio";
 import type { VerseAudioSource, VerseAudioStatus } from "../hooks/use-verse-audio";
-import type { Verse } from "../lib/reader";
+import type { Theme, Verse } from "../lib/reader";
 
 /**
  * While an ayah is read: "translation" shows only the translation as it is
@@ -29,9 +30,12 @@ interface VerseCardProps {
 	recitedWord: number | null;
 	/** Which part is shown while the ayah is read; null shows both. */
 	stage: ReadingStage | null;
+	theme: Theme;
+	/** Shows the reader a message. */
+	onNotify: (message: string) => void;
 }
 
-export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage }: VerseCardProps) {
+export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spokenWord, words, recitedWord, stage, theme, onNotify }: VerseCardProps) {
 	const recitation = verseAudioLabel(audioStatus, verse, "recitation");
 	const reading = verseAudioLabel(audioStatus, verse, "translation");
 	const indexes = useMemo(() => wordIndexes(verse.text), [verse.text]);
@@ -82,6 +86,7 @@ export function VerseCard({ verse, totalVerses, audioStatus, onToggleAudio, spok
 					>
 						<Icon name={reading.kind === "pause" ? "pause" : "speaker"} />
 					</button>
+					{words && <VideoButton key={`${verse.chapter}:${verse.verse}:${theme}`} verse={verse} words={words} theme={theme} onError={onNotify} />}
 				</div>
 			</div>
 			<div className="verse-body">

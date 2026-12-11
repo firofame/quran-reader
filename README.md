@@ -22,6 +22,9 @@ translation.
 - A **Tafsir** drawer under each ayah opens Ibn Kathir (Abridged) in English.
 - One-ayah Arabic recitation is available from the play icon beside each ayah.
   Playback starts only after a direct click.
+- The video icon beside each ayah makes a vertical MP4 of its recitation, with
+  each Arabic word lit as it is recited above the translation, to save or share.
+  The video is made in your own browser (Chrome 94+, Firefox 130+, Safari 26+).
 - Installable PWA with an offline cache for the reader and the translation.
 
 ---
@@ -83,7 +86,7 @@ key from the Inworld Portal.
 - A small progress bar beneath the current ayah count tracks the surah. A brief,
   motion-free fade signals a new ayah; reduced-motion preferences disable it.
 - The exact selected ayah and preferences are saved in this browser's local
-  storage. Nothing is sent to a server.
+  storage and are not sent to a server.
 - Reopening the app returns to the exact saved ayah. An explicit ayah link
   opens that ayah.
 - Press `Space` or `→` for the next ayah, and `←` for the previous one.
@@ -92,6 +95,8 @@ Translations are loaded from the supplied local file and retained in memory
 while the page is open. The Arabic words, their meanings and the tafsir are
 fetched from Quran.com's public API for the ayah being read (the next ayah's
 words are fetched ahead). Your reading data is never sent anywhere.
+Videos stay on your device, but each time one is made, the Remotion renderer
+reports it to Remotion, which sees your IP address and this site's address.
 Translation wording is unchanged; paragraph breaks are added only for display.
 Optional sentence-by-sentence reading is not implemented: complete ayahs remain
 visible.

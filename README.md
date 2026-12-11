@@ -24,6 +24,8 @@ translation.
   Playback starts only after a direct click.
 - The video icon beside each ayah makes a vertical MP4 of its recitation, with
   each Arabic word lit as it is recited above the translation, to save or share.
+  It is made for Instagram Reels (1080×1920, 30 fps, H.264 and AAC, text clear
+  of the Reels buttons and caption), and saving it also copies a caption.
   The video is made in your own browser (Chrome 94+, Firefox 130+, Safari 26+).
 - Installable PWA with an offline cache for the reader and the translation.
 

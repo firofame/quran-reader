@@ -1,5 +1,13 @@
 /** The most Arabic words shown at once. */
-const MAX_WORDS = 10;
+const MAX_WORDS = 8;
+/** A pause after the recitation, in seconds. */
+const PAUSE = 0.6;
+/** Instagram will not post a Reel shorter than 3 seconds; a little more leaves room for a trim. */
+const MIN_SECONDS = 4;
+/** The longest Reel Instagram posts, in seconds. */
+export const REEL_MAX_SECONDS = 180;
+/** Instagram's caption limit, in characters. */
+const CAPTION_MAX = 2200;
 
 /** Splits words into screens of nearly equal size, none above the most that fit. */
 export function wordScreens<T>(words: readonly T[]): T[][] {
@@ -16,4 +24,30 @@ export function paragraphAt(paragraphs: readonly string[], progress: number): st
 		remaining -= paragraph.length;
 	}
 	return paragraphs[paragraphs.length - 1];
+}
+
+/** How long the video runs: the recitation, a pause, and never shorter than a Reel may be. */
+export function videoSeconds(recitationSeconds: number): number {
+	return Math.max(MIN_SECONDS, recitationSeconds + PAUSE);
+}
+
+interface CaptionOptions {
+	chapter: number;
+	verse: number;
+	name: string;
+	meaning: string;
+	translation: string;
+}
+
+/** A caption to paste under the video; a translation too long for Instagram is cut at a word and marked. */
+export function videoCaption({ chapter, verse, name, meaning, translation }: CaptionOptions): string {
+	const heading = `${name} (${meaning}) ${chapter}:${verse}`;
+	const footer = "Recitation: Mishary Alafasy · Translation: Hilali & Khan\n\n#Quran #Islam";
+	const room = CAPTION_MAX - heading.length - footer.length - 4;
+	let text = translation.trim();
+	if (text.length > room) {
+		const cut = text.slice(0, room - 1);
+		text = `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 0)).trimEnd() || cut}…`;
+	}
+	return `${heading}\n\n${text}\n\n${footer}`;
 }

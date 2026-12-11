@@ -1,5 +1,5 @@
 import { Audio } from "@remotion/media";
-import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { mushafFontFamily } from "../lib/mushaf-font";
 import { chapters } from "../lib/quran";
 import { splitTranslationGlosses } from "../lib/reader";
@@ -32,7 +32,7 @@ export type AyahVideoProps = {
  */
 export function AyahVideo({ words: ayah, paragraphs, recitationSeconds, theme }: AyahVideoProps) {
 	const frame = useCurrentFrame();
-	const { fps, durationInFrames } = useVideoConfig();
+	const { fps } = useVideoConfig();
 	const time = frame / fps;
 	const palette = palettes[theme];
 	const chapter = chapters[ayah.chapter - 1];
@@ -43,12 +43,16 @@ export function AyahVideo({ words: ayah, paragraphs, recitationSeconds, theme }:
 	const screen = screens.find(words => words.some(word => word.position === recited)) ?? screens[0];
 	const paragraph = paragraphAt(paragraphs, time / recitationSeconds);
 
-	const opacity = interpolate(frame, [0, 4, durationInFrames - 4, durationInFrames], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 	return (
 		<AbsoluteFill style={{ background: palette.paper }}>
 			<Audio src={recitationUrl(ayah)} />
-			{/* The padding keeps the text clear of the buttons that Reels and Shorts draw over a video. */}
-			<AbsoluteFill style={{ padding: "180px 90px 270px", opacity, fontFamily: sans, textAlign: "center", color: palette.muted }}>
+			{/*
+			  * No fade: the first frame is the Reel's cover, and the end loops straight back to it.
+			  * The padding keeps the text clear of what Reels draws over a video: the caption and
+			  * username at the bottom, the buttons at the right (matched at the left to stay centred),
+			  * and the title at the top. The heading also stays inside the 3:4 crop of the profile grid.
+			  */}
+			<AbsoluteFill style={{ padding: "260px 120px 440px", fontFamily: sans, textAlign: "center", color: palette.muted }}>
 				<div style={{ fontFamily: serif, fontSize: 52, lineHeight: 1.3, color: palette.ink }}>{chapter.name}</div>
 				<div style={{ fontSize: 30 }}>{chapter.meaning} · <span style={{ color: palette.gold }}>{ayah.chapter}:{ayah.verse}</span></div>
 				<div dir="rtl" style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: "16px 12px", justifyContent: "center", alignContent: "center" }}>
@@ -57,7 +61,7 @@ export function AyahVideo({ words: ayah, paragraphs, recitationSeconds, theme }:
 						const reciting = word.position === recited && time < recitationSeconds;
 						const mushaf = word.glyph && word.page !== null;
 						return (
-							<div key={word.position} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 190, padding: "4px 20px 20px", borderRadius: 24, backgroundColor: reciting ? palette.greenSoft : "transparent" }}>
+							<div key={word.position} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 180, padding: "4px 16px 20px", borderRadius: 24, backgroundColor: reciting ? palette.greenSoft : "transparent" }}>
 								<span style={{ fontFamily: mushaf ? mushafFontFamily(word.page!) : "Amiri Quran, serif", fontSize: screen.length <= 6 ? 100 : 76, lineHeight: 1.85, color: reciting ? palette.green : palette.ink }}>
 									{mushaf ? word.glyph : word.arabic}
 								</span>
@@ -67,7 +71,7 @@ export function AyahVideo({ words: ayah, paragraphs, recitationSeconds, theme }:
 					})}
 				</div>
 				{/* Sized so that even the longest paragraph leaves room for the words. */}
-				<p style={{ margin: 0, padding: "40px 0 32px", borderTop: `2px solid ${palette.line}`, fontFamily: serif, fontSize: Math.max(22, Math.min(44, Math.sqrt(440_000 / paragraph.length))), lineHeight: 1.5, color: palette.ink }}>
+				<p style={{ margin: 0, padding: "40px 0 32px", borderTop: `2px solid ${palette.line}`, fontFamily: serif, fontSize: Math.max(22, Math.min(44, Math.sqrt(360_000 / paragraph.length))), lineHeight: 1.5, color: palette.ink }}>
 					{splitTranslationGlosses(paragraph).map((segment, index) =>
 						<span key={index} style={{ color: segment.gloss ? palette.muted : palette.ink }}>{segment.text}</span>)}
 				</p>
